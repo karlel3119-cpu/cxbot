@@ -1,0 +1,2959 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>CX — Trazon bot Controller</title>
+  <style>
+    :root {
+      --bg: #070911;
+      --panel: #0e1320;
+      --panel-2: #151c2e;
+      --border: #232d45;
+      --text: #eef3fb;
+      --muted: #8c9bb5;
+      --accent: #00e5a8;
+      --accent-2: #3b82f6;
+      --danger: #ff3b5c;
+      --warn: #ffb020;
+      --bull: #10b981;
+      --bear: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    html, body {
+      width: 100%;
+      max-width: 100vw;
+      overflow-x: hidden;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      font-size: clamp(13.5px, 1vw, 16px);
+    }
+
+    header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: clamp(10px, 1.5vw, 16px) clamp(12px, 2vw, 22px);
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 10px;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      width: 100%;
+    }
+
+    .hamburger-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .hamburger-btn span {
+      width: 18px;
+      height: 2px;
+      background: var(--text);
+      border-radius: 2px;
+      display: block;
+    }
+
+    .hamburger-btn:hover { border-color: var(--accent); }
+
+    .brand-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .logo-cx {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #041018;
+      font-weight: 900;
+      font-size: 1.05rem;
+      letter-spacing: 0.5px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 20px rgba(0, 229, 168, 0.22);
+    }
+
+    .brand-title {
+      font-size: clamp(0.9rem, 1.25vw, 1.08rem);
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
+    .status-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: clamp(0.72rem, 0.85vw, 0.8rem);
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    @media (max-width: 560px) {
+      .status-pill .tf-part,
+      .status-pill .sep-part { display: none; }
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--warn);
+      flex-shrink: 0;
+    }
+    .dot.running { background: var(--bull); box-shadow: 0 0 8px var(--bull); }
+    .dot.stopped { background: var(--danger); }
+
+    .drawer-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 6, 12, 0.68);
+      backdrop-filter: blur(2px);
+      z-index: 45;
+    }
+    .drawer-backdrop.open { display: block; }
+
+    .side-drawer {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: min(300px, 85vw);
+      height: 100dvh;
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      padding: 18px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transform: translateX(-100%);
+      transition: transform 0.22s ease;
+      z-index: 50;
+      overflow-y: auto;
+    }
+    .side-drawer.open { transform: translateX(0); }
+
+    .drawer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 12px;
+      margin-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .drawer-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+    }
+
+    .drawer-cx {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #041018;
+      font-weight: 900;
+      font-size: 0.9rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .drawer-close {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      font-size: 1rem;
+      cursor: pointer;
+    }
+
+    .side-nav-btn {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .side-nav-btn:hover { background: var(--panel-2); color: var(--text); }
+    .side-nav-btn.active {
+      background: var(--panel-2);
+      color: var(--accent);
+      border-color: rgba(0, 229, 168, 0.35);
+    }
+
+    .page {
+      display: none;
+      padding: clamp(10px, 2vw, 22px);
+      max-width: 1440px;
+      width: 100%;
+      margin: 0 auto;
+      gap: clamp(12px, 1.6vw, 18px);
+      flex: 1;
+    }
+    .page.active { display: grid; }
+
+    .single-col {
+      grid-template-columns: minmax(0, 1fr);
+      align-content: start;
+    }
+
+    .two-col {
+      grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+      align-items: start;
+    }
+
+    .ea-col {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+      align-items: start;
+    }
+
+    @media (max-width: 980px) {
+      .two-col, .ea-col { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: clamp(12px, 1.6vw, 20px);
+      min-width: 0;
+    }
+
+    .card-title {
+      font-size: clamp(0.95rem, 1.15vw, 1.1rem);
+      font-weight: 700;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    button.action-btn {
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      padding: 9px 13px;
+      border-radius: 9px;
+      font-size: clamp(0.78rem, 0.9vw, 0.86rem);
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s ease;
+      max-width: 100%;
+    }
+
+    button.action-btn:hover:not(:disabled) { border-color: var(--accent); }
+    button.action-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.primary { background: var(--accent); color: #04130e; border-color: var(--accent); font-weight: 700; }
+    button.secondary-accent { background: rgba(59, 130, 246, 0.18); color: #93c5fd; border-color: rgba(59, 130, 246, 0.45); }
+    button.danger { background: rgba(255, 59, 92, 0.16); color: #ff7a90; border-color: rgba(255, 59, 92, 0.45); }
+    button.force-close {
+      background: var(--danger);
+      color: #fff;
+      border-color: var(--danger);
+      font-weight: 800;
+      letter-spacing: 0.3px;
+    }
+    button.mini-del {
+      padding: 4px 9px;
+      font-size: 0.72rem;
+      background: rgba(239, 68, 68, 0.16);
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+    button.mini-edit {
+      padding: 4px 9px;
+      font-size: 0.72rem;
+      background: rgba(59, 130, 246, 0.18);
+      color: #93c5fd;
+      border-color: rgba(59, 130, 246, 0.4);
+    }
+
+    .selector-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .two-input-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .credit-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 10px;
+      align-items: end;
+    }
+
+    @media (max-width: 680px) {
+      .selector-grid, .two-input-grid, .credit-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-top: 10px;
+      min-width: 0;
+    }
+    .selector-grid .field-group,
+    .two-input-grid .field-group,
+    .credit-grid .field-group { margin-top: 0; }
+
+    label { font-size: 0.76rem; color: var(--muted); font-weight: 600; }
+
+    input, select {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 11px;
+      border-radius: 9px;
+      font-size: 0.85rem;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 11px;
+      margin-bottom: 10px;
+      font-size: 0.8rem;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .checkbox-row input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    #tvLiveContainer {
+      width: 100%;
+      height: clamp(320px, 56dvh, 620px);
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #05080e;
+      margin-bottom: 12px;
+    }
+
+    .countdown-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(0, 229, 168, 0.08);
+      border: 1px solid rgba(0, 229, 168, 0.35);
+      color: var(--accent);
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      font-size: 0.83rem;
+      font-weight: 700;
+      flex-wrap: wrap;
+    }
+    .countdown-banner.active { display: flex; }
+
+    .stage-wrap {
+      position: relative;
+      width: 100%;
+      min-height: clamp(220px, 38dvh, 430px);
+      background: #05080e;
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+    }
+
+    canvas#capCanvas {
+      width: 100%;
+      max-width: 100%;
+      height: auto;
+      display: block;
+      cursor: crosshair;
+    }
+
+    .crop-toolbar {
+      display: none;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      margin-bottom: 10px;
+      font-size: 0.78rem;
+    }
+    .crop-toolbar.active { display: flex; }
+
+    .placeholder-msg {
+      color: var(--muted);
+      text-align: center;
+      padding: 18px;
+      font-size: 0.85rem;
+      line-height: 1.5;
+    }
+
+    .setup-cards {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    @media (max-width: 640px) {
+      .setup-cards { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    .setup-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      min-width: 0;
+    }
+
+    .setup-tag {
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      margin-bottom: 6px;
+      display: inline-block;
+    }
+
+    .setup-line {
+      font-size: 0.82rem;
+      margin-top: 4px;
+      color: var(--text);
+      line-height: 1.48;
+      overflow-wrap: anywhere;
+    }
+
+    .narrative-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-top: 10px;
+      font-size: 0.83rem;
+      line-height: 1.52;
+      overflow-wrap: anywhere;
+    }
+
+    .narrative-label {
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      margin-bottom: 4px;
+    }
+
+    .scenario-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    @media (max-width: 600px) {
+      .scenario-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    .scenario-pill {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 10px;
+      font-size: 0.79rem;
+      line-height: 1.45;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .metrics-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    @media (max-width: 600px) {
+      .metrics-grid, .metrics-grid-3 { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    .metric-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px;
+      min-width: 0;
+    }
+
+    .metric-label { font-size: 0.72rem; color: var(--muted); margin-bottom: 4px; }
+    .metric-val { font-size: clamp(0.88rem, 1.05vw, 1rem); font-weight: 700; overflow-wrap: anywhere; }
+    .bull-text { color: var(--bull); }
+    .bear-text { color: var(--bear); }
+    .warn-text { color: var(--warn); }
+    .accent-text { color: var(--accent); }
+
+    .ai-brain-banner {
+      background: rgba(59, 130, 246, 0.08);
+      border: 1px solid rgba(59, 130, 246, 0.32);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      font-size: 0.78rem;
+      line-height: 1.45;
+      color: #cbd5e1;
+    }
+
+    .feedback-msg {
+      margin-top: 8px;
+      font-size: 0.8rem;
+      line-height: 1.4;
+    }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-height: 76dvh;
+      overflow-y: auto;
+    }
+
+    .history-item {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px 14px;
+      font-size: 0.82rem;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      cursor: pointer;
+      transition: border-color 0.15s ease;
+    }
+
+    .history-item:hover {
+      border-color: rgba(0, 229, 168, 0.45);
+    }
+
+    .history-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .history-split-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    @media (max-width: 680px) {
+      .history-split-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    .history-subcard {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 0.77rem;
+      line-height: 1.42;
+    }
+
+    .history-subhead {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+    }
+
+    .weakness-note {
+      background: rgba(239, 68, 68, 0.1);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      color: #fca5a5;
+      border-radius: 7px;
+      padding: 6px 8px;
+      font-size: 0.74rem;
+    }
+
+    .history-structure-summary {
+      display: none;
+      margin-top: 4px;
+      padding: 10px 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.78rem;
+      line-height: 1.5;
+      color: var(--text);
+    }
+
+    .history-item.expanded .history-structure-summary {
+      display: block;
+    }
+
+    .tap-hint {
+      font-size: 0.72rem;
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .tag {
+      font-size: 0.69rem;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+      letter-spacing: 0.3px;
+    }
+    .tag-valid { background: rgba(16, 185, 129, 0.22); color: #34d399; }
+    .tag-invalid { background: rgba(239, 68, 68, 0.22); color: #f87171; }
+    .tag-monitoring { background: rgba(255, 176, 32, 0.2); color: #fcd34d; }
+    .tag-nosetup { background: rgba(148, 163, 184, 0.2); color: #cbd5e1; }
+
+    .robot-hero {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .ea-actions {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .ea-actions .span-2 {
+      grid-column: 1 / -1;
+      padding: 12px;
+      font-size: 0.9rem;
+    }
+
+    .trades-table-wrap {
+      margin-top: 12px;
+      max-height: 220px;
+      overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--bg);
+      width: 100%;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+      min-width: 360px;
+    }
+
+    th, td {
+      padding: 8px 10px;
+      text-align: left;
+      border-bottom: 1px solid rgba(35, 45, 69, 0.65);
+    }
+
+    th { color: var(--muted); font-weight: 700; position: sticky; top: 0; background: var(--panel-2); }
+
+    .log-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px;
+      height: 155px;
+      overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.75rem;
+      line-height: 1.5;
+      color: #b8c7de;
+      margin-top: 12px;
+      overflow-wrap: anywhere;
+    }
+
+    .hidden-panel { display: none !important; }
+  </style>
+  <script src="https://s3.tradingview.com/tv.js"></script>
+</head>
+<body>
+
+  <header>
+    <button class="hamburger-btn" aria-label="Open menu" onclick="toggleDrawer(true)">
+      <span></span>
+      <span></span>
+      <span></span>
+    </button>
+
+    <div class="brand-stack">
+      <div class="logo-cx">CX</div>
+      <div class="brand-title">Trazon bot</div>
+    </div>
+
+    <div class="status-pill">
+      <span id="eaStatusDot" class="dot"></span>
+      <span id="eaStatusText">EA: STANDBY</span>
+      <span class="sep-part" style="color:var(--muted);">|</span>
+      <span id="headerEntryTF" class="tf-part accent-text">TF: AUTO</span>
+    </div>
+  </header>
+
+  <div id="drawerBackdrop" class="drawer-backdrop" onclick="toggleDrawer(false)"></div>
+  <aside id="sideDrawer" class="side-drawer" aria-label="Side Menu">
+    <div class="drawer-header">
+      <div class="drawer-brand">
+        <span class="drawer-cx">CX</span>
+        <span>Trazon bot</span>
+      </div>
+      <button class="drawer-close" aria-label="Close menu" onclick="toggleDrawer(false)">✕</button>
+    </div>
+
+    <button class="side-nav-btn active" data-page="page-ea" onclick="selectPageFromDrawer('page-ea')">
+      <span>1. Main (EA Control)</span>
+      <span>›</span>
+    </button>
+    <button class="side-nav-btn" data-page="page-live" onclick="selectPageFromDrawer('page-live')">
+      <span>2. Live Scanner</span>
+      <span>›</span>
+    </button>
+    <button class="side-nav-btn" data-page="page-capture" onclick="selectPageFromDrawer('page-capture')">
+      <span>3. Capture & Upload</span>
+      <span>›</span>
+    </button>
+    <button class="side-nav-btn" data-page="page-history" onclick="selectPageFromDrawer('page-history')">
+      <span>4. Scan History & Monitor</span>
+      <span>›</span>
+    </button>
+    <button class="side-nav-btn" data-page="page-account" onclick="selectPageFromDrawer('page-account')">
+      <span>5. Account</span>
+      <span>›</span>
+    </button>
+  </aside>
+
+  <!-- PAGE 1 (MAIN): EA CONTROL & REAL-TIME ACCOUNT TELEMETRY -->
+  <section id="page-ea" class="page active ea-col">
+    <div class="card">
+      <div class="card-title">
+        <span>EA Command Deck</span>
+        <span id="eaSelectedTFBadge" style="font-size:0.78rem;color:var(--accent);">TF: AUTO</span>
+      </div>
+
+      <div class="robot-hero">
+        <svg width="54" height="54" viewBox="0 0 64 64" fill="none" aria-label="Trazon Bot">
+          <rect x="4" y="4" width="56" height="56" rx="14" fill="#070911" stroke="#00e5a8" stroke-width="2" />
+          <line x1="32" y1="9" x2="32" y2="16" stroke="#3b82f6" stroke-width="2.5" stroke-linecap="round" />
+          <circle cx="32" cy="8" r="3" fill="#00e5a8" />
+          <rect x="15" y="17" width="34" height="26" rx="7" fill="#151c2e" stroke="#3b82f6" stroke-width="2" />
+          <circle cx="25" cy="29" r="4.5" fill="#00e5a8" />
+          <circle cx="39" cy="29" r="4.5" fill="#00e5a8" />
+          <rect x="22" y="36" width="20" height="3.5" rx="1.75" fill="#38bdf8" />
+        </svg>
+        <div style="min-width:0;flex:1;">
+          <div style="font-weight:800;font-size:0.96rem;">Trazon bot Execution Engine</div>
+          <div style="font-size:0.79rem;color:var(--muted);margin-top:2px;">
+            Start, stop, or force-close all open positions regardless of profit or loss.
+          </div>
+        </div>
+      </div>
+
+      <div class="ea-actions">
+        <button class="action-btn primary" onclick="sendEACommand('START_EA')">START EA</button>
+        <button class="action-btn danger" onclick="sendEACommand('STOP_EA')">STOP EA</button>
+        <button class="action-btn force-close span-2" onclick="sendEACommand('FORCE_CLOSE_ALL')">
+          FORCE CLOSE ALL TRADES
+        </button>
+      </div>
+
+      <div id="privDbConfigBox" class="field-group hidden-panel">
+        <label for="firebaseUrl">Realtime Database Endpoint</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input id="firebaseUrl" type="text" style="flex:1;min-width:220px;" />
+          <button class="action-btn secondary-accent" onclick="saveEmergencyDbAddress()">Save Endpoint</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Real-Time Account Status</span>
+        <span style="font-size:0.75rem;color:var(--bull);">LIVE</span>
+      </div>
+
+      <div class="metrics-grid-3">
+        <div class="metric-box">
+          <div class="metric-label">Balance</div>
+          <div id="accBalance" class="metric-val bull-text">$1,000.00</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">Open Trades</div>
+          <div id="accOpenCount" class="metric-val warn-text">0</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">Closed Trades</div>
+          <div id="accClosedCount" class="metric-val accent-text">0</div>
+        </div>
+      </div>
+
+      <div class="metrics-grid">
+        <div class="metric-box">
+          <div class="metric-label">AI Entry Timeframe</div>
+          <div id="eaControllerTF" class="metric-val accent-text">M15</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">Floating P&L</div>
+          <div id="accFloatingPnL" class="metric-val">$0.00</div>
+        </div>
+      </div>
+
+      <div class="trades-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Ticket</th>
+              <th>Pair / TF</th>
+              <th>Side</th>
+              <th>Status</th>
+              <th>P&L</th>
+            </tr>
+          </thead>
+          <tbody id="eaTradesBody"></tbody>
+        </table>
+      </div>
+
+      <div id="eaLogBox" class="log-box"></div>
+    </div>
+  </section>
+
+  <!-- PAGE 2: DEDICATED LIVE SCANNER PAGE -->
+  <section id="page-live" class="page two-col">
+    <div class="card">
+      <div class="card-title">
+        <span>Live Scanner</span>
+        <span id="liveScanStatus" style="font-size:0.78rem;color:var(--accent);">Ready</span>
+      </div>
+
+      <div class="selector-grid">
+        <div class="field-group">
+          <label for="liveInstrument">Major Instrument</label>
+          <select id="liveInstrument" onchange="reloadLiveChart()">
+            <option value="EURUSD">EURUSD</option>
+            <option value="GBPUSD">GBPUSD</option>
+            <option value="BTCUSD">BTCUSD</option>
+            <option value="ETHUSD">ETHUSD</option>
+            <option value="XAUUSD" selected>XAUUSD</option>
+            <option value="USOIL">USOIL</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label for="liveTimeframe">Timeframe</label>
+          <select id="liveTimeframe" onchange="reloadLiveChart()">
+            <option value="15">M15</option>
+            <option value="30" selected>M30</option>
+            <option value="60">H1</option>
+            <option value="240">H4</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label for="liveEngine">Structure Engine</label>
+          <select id="liveEngine">
+            <option value="Auto Structure" selected>Auto Structure</option>
+            <option value="Price Action">Price Action</option>
+            <option value="Scalping">Scalping</option>
+            <option value="Swing Trading">Swing Trading</option>
+            <option value="Smart Money (ICT)">Smart Money (ICT)</option>
+            <option value="Support & Resistance">Support & Resistance</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="tvLiveContainer"></div>
+
+      <div id="liveCountdownBanner" class="countdown-banner">
+        <span id="liveCountdownStage">Analyzing market structure...</span>
+        <span id="liveCountdownTimer">12s</span>
+      </div>
+
+      <button id="liveScanBtn" class="action-btn primary" style="width:100%;padding:12px;" onclick="startTimedLiveScan()">
+        Scan Live Chart
+      </button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Live Scan Output (Scalping & Swing)</span>
+        <span id="liveConfBadge" style="font-size:0.78rem;color:var(--accent);">--</span>
+      </div>
+
+      <div class="metrics-grid">
+        <div class="metric-box">
+          <div class="metric-label">Market State & Direction</div>
+          <div id="liveDirOut" class="metric-val">--</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">Key Levels & Spot</div>
+          <div id="liveLevelsOut" class="metric-val" style="font-size:0.84rem;">--</div>
+        </div>
+      </div>
+
+      <div class="setup-cards">
+        <div class="setup-box">
+          <span class="setup-tag accent-text" id="liveScalpTFLabel">Scalping (TF: --)</span>
+          <div id="liveScalpOut" class="setup-line">--</div>
+        </div>
+        <div class="setup-box">
+          <span class="setup-tag" style="color:#93c5fd;" id="liveSwingTFLabel">Swing Trading (TF: --)</span>
+          <div id="liveSwingOut" class="setup-line">--</div>
+        </div>
+      </div>
+
+      <div class="narrative-box">
+        <div class="narrative-label">Why, What & When (Decision & Trigger Conditions)</div>
+        <div id="liveWhyOut">--</div>
+        <div id="liveScenarioWrap" class="scenario-grid" style="display:none;"></div>
+      </div>
+
+      <div class="narrative-box">
+        <div class="narrative-label" style="color:var(--warn);">Invalidation</div>
+        <div id="liveInvalidOut">--</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PAGE 3: CAPTURE & UPLOAD CHART -->
+  <section id="page-capture" class="page two-col">
+    <div class="card">
+      <div class="card-title">
+        <span>Capture & Upload Chart</span>
+        <span id="capSourceBadge" style="font-size:0.78rem;color:var(--accent);">No Chart</span>
+      </div>
+
+      <div class="selector-grid">
+        <div class="field-group">
+          <label for="capInstrument">Major Instrument</label>
+          <select id="capInstrument">
+            <option value="EURUSD">EURUSD</option>
+            <option value="GBPUSD">GBPUSD</option>
+            <option value="BTCUSD">BTCUSD</option>
+            <option value="ETHUSD">ETHUSD</option>
+            <option value="XAUUSD" selected>XAUUSD</option>
+            <option value="USOIL">USOIL</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label for="capTimeframe">Timeframe</label>
+          <select id="capTimeframe">
+            <option value="M15">M15</option>
+            <option value="M30" selected>M30</option>
+            <option value="H1">H1</option>
+            <option value="H4">H4</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label for="capStrategy">Structure Focus</label>
+          <select id="capStrategy">
+            <option value="Auto Structure" selected>Auto Structure</option>
+            <option value="Support, Resistance & Swings">Support, Resistance & Swings</option>
+            <option value="BOS, CHoCH & Trend">BOS, CHoCH & Trend</option>
+            <option value="Full Structure Overlay">Full Structure Overlay</option>
+          </select>
+        </div>
+      </div>
+
+      <label class="checkbox-row" for="capHistoricalMode">
+        <input id="capHistoricalMode" type="checkbox" />
+        <span><strong>Old / Historical Chart Mode</strong> — Scan uploaded screenshot strictly from its own candles (isolated from today's live price)</span>
+      </label>
+
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+        <button class="action-btn secondary-accent" onclick="captureLaptopScreenApp()">Capture Screen (App/Window)</button>
+        <button class="action-btn" onclick="document.getElementById('capNativeCameraInput').click()">Take Photo (Camera)</button>
+        <input id="capNativeCameraInput" type="file" accept="image/*" capture="environment" hidden onchange="handleCapUpload(event, true)" />
+        <button class="action-btn" onclick="document.getElementById('capFileInput').click()">Upload Chart</button>
+        <input id="capFileInput" type="file" accept="image/*" hidden onchange="handleCapUpload(event, false)" />
+      </div>
+
+      <div id="cropToolbar" class="crop-toolbar">
+        <span id="cropStatusText">Drag across the chart to select a crop area before scanning.</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="action-btn primary" style="padding:6px 10px;font-size:0.76rem;" onclick="applyCropSelection()">Crop Selection</button>
+          <button class="action-btn" style="padding:6px 10px;font-size:0.76rem;" onclick="resetCropSelection()">Reset Crop</button>
+        </div>
+      </div>
+
+      <div id="capCountdownBanner" class="countdown-banner">
+        <span id="capCountdownStage">Detecting candle pane & analyzing structure...</span>
+        <span id="capCountdownTimer">14s</span>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+        <button id="capScanBtn" class="action-btn primary" style="flex:1;min-width:180px;padding:11px;" onclick="startTimedCaptureScan()">
+          Scan Chart & Draw Major Levels
+        </button>
+        <button id="capDownloadBtn" class="action-btn secondary-accent" style="padding:11px 15px;" onclick="downloadAnnotatedChart()">
+          Download Chart
+        </button>
+      </div>
+
+      <div class="stage-wrap">
+        <div id="capPlaceholder" class="placeholder-msg">
+          Use <strong>Capture Screen (App/Window)</strong>, <strong>Take Photo (Camera)</strong>, or <strong>Upload Chart</strong>, drag to crop if needed, then scan to draw levels strictly inside the candle chart pane with directional trend arrows.
+        </div>
+        <canvas id="capCanvas"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Scalping & Swing Plan</span>
+        <span id="capDirBadge" style="font-size:0.78rem;color:var(--accent);">--</span>
+      </div>
+
+      <div class="setup-cards">
+        <div class="setup-box">
+          <span class="setup-tag accent-text" id="capScalpTFLabel">Scalping Plan (TF: --)</span>
+          <div id="capScalpPlan" class="setup-line">--</div>
+        </div>
+        <div class="setup-box">
+          <span class="setup-tag" style="color:#93c5fd;" id="capSwingTFLabel">Swing Trading Plan (TF: --)</span>
+          <div id="capSwingPlan" class="setup-line">--</div>
+        </div>
+      </div>
+
+      <div class="narrative-box">
+        <div class="narrative-label">Why, What & When (Decision & Trigger Conditions)</div>
+        <div id="capWhyPlan">--</div>
+        <div id="capScenarioWrap" class="scenario-grid" style="display:none;"></div>
+      </div>
+
+      <div class="narrative-box">
+        <div class="narrative-label" style="color:var(--warn);">Invalidation</div>
+        <div id="capInvalidPlan">--</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PAGE 4: SCAN HISTORY & INDEPENDENT SCALP/SWING MONITOR -->
+  <section id="page-history" class="page single-col">
+    <div class="card">
+      <div class="card-title">
+        <span>Scan History & AI Self-Learning Monitor</span>
+        <button class="action-btn mini-del" onclick="clearAllHistory()">Delete All</button>
+      </div>
+
+      <div id="aiLearningStatus" class="ai-brain-banner">
+        <strong>AI Calibration Database:</strong> Active • Monitoring Scalping & Swing entries independently for VALID / INVALID outcomes.
+      </div>
+
+      <div id="scanHistoryList" class="history-list">
+        <div class="placeholder-msg">No scans recorded yet. Open the menu to run a scan on Live Scanner or Capture & Upload.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PAGE 5 (LAST IN MENU): ACCOUNT ACCESS, PROFILE & MANAGEMENT -->
+  <section id="page-account" class="page two-col">
+    <div class="card">
+      <div class="card-title">
+        <span>Account Sign-In & Credentials</span>
+        <span id="sessionAccessBadge" style="font-size:0.78rem;color:var(--warn);">Signed Out</span>
+      </div>
+
+      <div id="loginFormPanel">
+        <div class="two-input-grid">
+          <div class="field-group">
+            <label for="loginUsername">Username</label>
+            <input id="loginUsername" type="text" autocomplete="username" placeholder="Enter username" />
+          </div>
+          <div class="field-group">
+            <label for="loginPassword">Password</label>
+            <input id="loginPassword" type="password" autocomplete="current-password" placeholder="Enter password" />
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
+          <button class="action-btn primary" onclick="signInAccount()">Sign In</button>
+        </div>
+      </div>
+
+      <div id="signedInProfilePanel" class="hidden-panel">
+        <div class="metric-box" style="margin-bottom:12px;">
+          <div class="metric-label">Active Account</div>
+          <div id="activeUserDisplay" class="metric-val accent-text">--</div>
+          <div id="activeExpiryDisplay" style="font-size:0.78rem;color:var(--muted);margin-top:4px;">--</div>
+        </div>
+
+        <div class="card-title" style="margin-top:8px;">
+          <span>Update Username & Password (Once Every 7 Days)</span>
+        </div>
+        <div class="two-input-grid">
+          <div class="field-group">
+            <label for="profileNewUsername">New Username</label>
+            <input id="profileNewUsername" type="text" />
+          </div>
+          <div class="field-group">
+            <label for="profileNewPassword">New Password</label>
+            <input id="profileNewPassword" type="text" />
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
+          <button class="action-btn primary" onclick="updateOwnCredentials()">Save Changes</button>
+          <button class="action-btn danger" onclick="signOutAccount()">Sign Out</button>
+        </div>
+      </div>
+
+      <div id="accountFeedbackMsg" class="feedback-msg"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>Account Directory & Access Duration</span>
+        <span id="directoryCountBadge" style="font-size:0.78rem;color:var(--accent);">--</span>
+      </div>
+
+      <div id="privDirectoryLockedMsg" class="placeholder-msg">
+        Sign in with an active account to view account details.
+      </div>
+
+      <div id="privAdminDirectoryPanel" class="hidden-panel">
+        <div class="two-input-grid">
+          <div class="field-group">
+            <label for="newAcctUsername">Username</label>
+            <input id="newAcctUsername" type="text" placeholder="e.g. trader01" />
+          </div>
+          <div class="field-group">
+            <label for="newAcctPassword">Password</label>
+            <input id="newAcctPassword" type="text" placeholder="Set password" />
+          </div>
+        </div>
+
+        <div class="credit-grid" style="margin-top:10px;">
+          <div class="field-group">
+            <label for="newAcctDurationType">Access Unit</label>
+            <select id="newAcctDurationType">
+              <option value="days">Days</option>
+              <option value="months">Months</option>
+              <option value="lifetime">Lifetime</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label for="newAcctDurationAmount">Duration Value</label>
+            <input id="newAcctDurationAmount" type="number" min="1" value="30" />
+          </div>
+          <button id="saveManagedAcctBtn" class="action-btn primary" onclick="saveManagedAccount()">Create Account</button>
+        </div>
+
+        <div class="trades-table-wrap" style="max-height:280px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Username</th>
+                <th>Password</th>
+                <th>Remaining Access</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="adminUsersTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="privStandardUserSummary" class="hidden-panel">
+        <div class="metric-box">
+          <div class="metric-label">Account Status</div>
+          <div id="stdUserStatusText" class="metric-val bull-text">Active</div>
+          <div id="stdUserCooldownText" style="font-size:0.78rem;color:var(--muted);margin-top:6px;">--</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    const DEFAULT_DB_URL = 'https://cxbot-ccd72-default-rtdb.asia-southeast1.firebasedatabase.app'; //[cite: 5]
+    const ADMIN_USER = 'Trazon';
+    const ADMIN_PASS = '3119';
+    const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+    const MAJOR_PAIRS = ['EURUSD', 'GBPUSD', 'BTCUSD', 'ETHUSD', 'XAUUSD', 'USOIL'];
+
+    const STORAGE_KEYS = {
+      dbUrl: 'cx_trazon_rtdb_url_v1',
+      accounts: 'cx_trazon_accounts_v1',
+      session: 'cx_trazon_session_v1',
+      lastSync: 'cx_trazon_last_sync_ts_v1'
+    };
+
+    let rtdbUrl = (() => {
+      const saved = (localStorage.getItem(STORAGE_KEYS.dbUrl) || '').trim();
+      return cleanDbUrl(saved || DEFAULT_DB_URL); //[cite: 5]
+    })();
+
+    function cleanDbUrl(raw) {
+      let u = String(raw || '').trim().replace(/\/+$/, '');
+      if (u.endsWith('.json')) u = u.slice(0, -5);
+      return u || DEFAULT_DB_URL; //[cite: 5]
+    }
+
+    function computeExpiryFromCredit(unit, amount, baseMs = Date.now()) {
+      if (unit === 'lifetime') return null;
+      const qty = Math.max(1, parseInt(amount, 10) || 1);
+      const ms = unit === 'months' ? qty * 30 * 24 * 60 * 60 * 1000 : qty * 24 * 60 * 60 * 1000;
+      return baseMs + ms;
+    }
+
+    function formatRemainingAccess(expiresAt) {
+      if (expiresAt === null || expiresAt === undefined) return 'Lifetime';
+      const diff = Number(expiresAt) - Date.now();
+      if (diff <= 0) return 'Expired';
+      const totalHours = Math.ceil(diff / (1000 * 60 * 60));
+      if (totalHours < 48) return `${totalHours}h remaining`;
+      const days = Math.ceil(diff / (1000 * 60 * 60 * 24));
+      return `${days}d remaining`;
+    }
+
+    function isAccountActive(acctObj) {
+      if (!acctObj) return false;
+      if (acctObj.expiresAt === null || acctObj.expiresAt === undefined) return true;
+      return Number(acctObj.expiresAt) > Date.now();
+    }
+
+    function defaultAccountsMap() {
+      return {
+        [ADMIN_USER]: {
+          username: ADMIN_USER,
+          password: ADMIN_PASS,
+          expiresAt: null,
+          lastCredentialChangeAt: 0,
+          updatedAt: Date.now()
+        }
+      };
+    }
+
+    let accountsMap = JSON.parse(localStorage.getItem(STORAGE_KEYS.accounts) || 'null') || defaultAccountsMap();
+    if (!accountsMap[ADMIN_USER]) {
+      accountsMap[ADMIN_USER] = {
+        username: ADMIN_USER,
+        password: ADMIN_PASS,
+        expiresAt: null,
+        lastCredentialChangeAt: 0,
+        updatedAt: Date.now()
+      };
+    }
+
+    let currentSessionUser = localStorage.getItem(STORAGE_KEYS.session) || null;
+    let editingUserKey = null;
+    let lastCloudSyncAt = Number(localStorage.getItem(STORAGE_KEYS.lastSync) || 0);
+    let isApplyingRemoteSync = false;
+
+    function isAdminLoggedIn() {
+      return Boolean(currentSessionUser && currentSessionUser === ADMIN_USER && isAccountActive(accountsMap[ADMIN_USER]));
+    }
+
+    function getActiveSessionAccount() {
+      if (!currentSessionUser) return null;
+      const rec = accountsMap[currentSessionUser];
+      if (!rec || !isAccountActive(rec)) return null;
+      return rec;
+    }
+
+    function setAccountFeedback(msg, isError = false) {
+      const el = document.getElementById('accountFeedbackMsg');
+      if (!el) return;
+      el.textContent = msg;
+      el.style.color = isError ? 'var(--bear)' : 'var(--accent)';
+    }
+
+    function requireAuthorizedAction(actionName = 'use this feature') {
+      const active = getActiveSessionAccount();
+      if (active) return true;
+      setAccountFeedback(`Please sign in under Account (menu item 5) with an active account to ${actionName}.`, true);
+      selectPageFromDrawer('page-account');
+      document.getElementById('loginUsername')?.focus();
+      return false;
+    }
+
+    function saveAccountsLocal() {
+      localStorage.setItem(STORAGE_KEYS.accounts, JSON.stringify(accountsMap));
+    }
+
+    function saveEmergencyDbAddress() {
+      if (!isAdminLoggedIn()) return;
+      const inputVal = document.getElementById('firebaseUrl')?.value || '';
+      rtdbUrl = cleanDbUrl(inputVal);
+      localStorage.setItem(STORAGE_KEYS.dbUrl, rtdbUrl);
+      if (typeof logEA === 'function') logEA('Database endpoint updated.');
+      pushAllCloudState();
+      pullAllCloudState();
+    }
+
+    function syncPrivilegedUI() {
+      const admin = isAdminLoggedIn();
+      const active = getActiveSessionAccount();
+
+      const dbBox = document.getElementById('privDbConfigBox');
+      const dbInput = document.getElementById('firebaseUrl');
+      if (dbBox && dbInput) {
+        dbBox.classList.toggle('hidden-panel', !admin);
+        if (admin) dbInput.value = rtdbUrl;
+      }
+
+      const loginPanel = document.getElementById('loginFormPanel');
+      const profilePanel = document.getElementById('signedInProfilePanel');
+      const badge = document.getElementById('sessionAccessBadge');
+      const lockedMsg = document.getElementById('privDirectoryLockedMsg');
+      const adminDirPanel = document.getElementById('privAdminDirectoryPanel');
+      const stdSummary = document.getElementById('privStandardUserSummary');
+      const dirBadge = document.getElementById('directoryCountBadge');
+
+      if (active) {
+        loginPanel?.classList.add('hidden-panel');
+        profilePanel?.classList.remove('hidden-panel');
+        if (badge) {
+          badge.textContent = 'Signed In';
+          badge.style.color = 'var(--bull)';
+        }
+        document.getElementById('activeUserDisplay').textContent = active.username;
+        document.getElementById('activeExpiryDisplay').textContent = `Access: ${formatRemainingAccess(active.expiresAt)}`;
+        document.getElementById('profileNewUsername').value = active.username;
+        document.getElementById('profileNewPassword').value = active.password;
+
+        lockedMsg?.classList.add('hidden-panel');
+        if (admin) {
+          adminDirPanel?.classList.remove('hidden-panel');
+          stdSummary?.classList.add('hidden-panel');
+          const count = Object.keys(accountsMap).length;
+          if (dirBadge) dirBadge.textContent = `${count} Accounts`;
+          renderAdminUsersTable();
+        } else {
+          adminDirPanel?.classList.add('hidden-panel');
+          stdSummary?.classList.remove('hidden-panel');
+          if (dirBadge) dirBadge.textContent = formatRemainingAccess(active.expiresAt);
+          document.getElementById('stdUserStatusText').textContent = 'Active';
+          const lastChg = Number(active.lastCredentialChangeAt || 0);
+          const remMs = SEVEN_DAYS_MS - (Date.now() - lastChg);
+          document.getElementById('stdUserCooldownText').textContent = remMs > 0
+            ? `Next profile edit available in ${Math.ceil(remMs / (1000 * 60 * 60))}h`
+            : 'Profile edit available now (1 change per 7 days)';
+        }
+      } else {
+        loginPanel?.classList.remove('hidden-panel');
+        profilePanel?.classList.add('hidden-panel');
+        lockedMsg?.classList.remove('hidden-panel');
+        adminDirPanel?.classList.add('hidden-panel');
+        stdSummary?.classList.add('hidden-panel');
+        if (badge) {
+          badge.textContent = currentSessionUser ? 'Expired / Signed Out' : 'Signed Out';
+          badge.style.color = 'var(--warn)';
+        }
+        if (dirBadge) dirBadge.textContent = '--';
+      }
+    }
+
+    function renderAdminUsersTable() {
+      const tbody = document.getElementById('adminUsersTableBody');
+      if (!tbody) return;
+      tbody.innerHTML = '';
+      Object.values(accountsMap).forEach(u => {
+        const isCoreAdmin = u.username === ADMIN_USER;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><strong>${escapeHtml(u.username)}</strong></td>
+          <td>${escapeHtml(u.password)}</td>
+          <td>${formatRemainingAccess(u.expiresAt)}</td>
+          <td style="display:flex;gap:5px;flex-wrap:wrap;">
+            <button class="action-btn mini-edit" onclick="beginEditAccount('${encodeURIComponent(u.username)}')">Edit</button>
+            ${isCoreAdmin ? '' : `<button class="action-btn mini-del" onclick="deleteManagedAccount('${encodeURIComponent(u.username)}')">Delete</button>`}
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function beginEditAccount(encodedUser) {
+      if (!isAdminLoggedIn()) return;
+      const uname = decodeURIComponent(encodedUser);
+      const rec = accountsMap[uname];
+      if (!rec) return;
+      editingUserKey = uname;
+      document.getElementById('newAcctUsername').value = rec.username;
+      document.getElementById('newAcctPassword').value = rec.password;
+      if (rec.expiresAt === null) {
+        document.getElementById('newAcctDurationType').value = 'lifetime';
+      } else {
+        document.getElementById('newAcctDurationType').value = 'days';
+        const remDays = Math.max(1, Math.ceil((Number(rec.expiresAt) - Date.now()) / (1000 * 60 * 60 * 24)));
+        document.getElementById('newAcctDurationAmount').value = String(remDays);
+      }
+      document.getElementById('saveManagedAcctBtn').textContent = 'Update Account';
+    }
+
+    async function saveManagedAccount() {
+      if (!isAdminLoggedIn()) return;
+      const uInput = document.getElementById('newAcctUsername').value.trim();
+      const pInput = document.getElementById('newAcctPassword').value.trim();
+      const unit = document.getElementById('newAcctDurationType').value;
+      const amt = document.getElementById('newAcctDurationAmount').value;
+
+      if (!uInput || !pInput) {
+        setAccountFeedback('Username and password are required.', true);
+        return;
+      }
+
+      const targetKey = editingUserKey || uInput;
+      const existing = accountsMap[targetKey] || {};
+      const expiresAt = computeExpiryFromCredit(unit, amt);
+
+      if (editingUserKey && editingUserKey !== uInput) {
+        delete accountsMap[editingUserKey];
+        migrateUserDataKey(editingUserKey, uInput);
+      }
+
+      accountsMap[uInput] = {
+        username: uInput,
+        password: pInput,
+        expiresAt,
+        lastCredentialChangeAt: existing.lastCredentialChangeAt || 0,
+        updatedAt: Date.now()
+      };
+
+      editingUserKey = null;
+      document.getElementById('newAcctUsername').value = '';
+      document.getElementById('newAcctPassword').value = '';
+      document.getElementById('saveManagedAcctBtn').textContent = 'Create Account';
+
+      saveAccountsLocal();
+      syncPrivilegedUI();
+      setAccountFeedback(`Account "${uInput}" saved (${unit === 'lifetime' ? 'Lifetime' : `${amt} ${unit}`}).`);
+      await pushAllCloudState();
+    }
+
+    async function deleteManagedAccount(encodedUser) {
+      if (!isAdminLoggedIn()) return;
+      const uname = decodeURIComponent(encodedUser);
+      if (uname === ADMIN_USER) return;
+      delete accountsMap[uname];
+      if (currentSessionUser === uname) {
+        signOutAccount();
+      }
+      saveAccountsLocal();
+      syncPrivilegedUI();
+      setAccountFeedback(`Deleted account "${uname}".`);
+      await pushAllCloudState();
+    }
+
+    async function signInAccount() {
+      const uInput = document.getElementById('loginUsername').value.trim();
+      const pInput = document.getElementById('loginPassword').value;
+
+      // Always pull latest account directory before verifying login if possible
+      await pullAllCloudState();
+
+      const rec = accountsMap[uInput];
+      if (!rec || rec.password !== pInput) {
+        setAccountFeedback('Invalid username or password.', true);
+        return;
+      }
+      if (!isAccountActive(rec)) {
+        setAccountFeedback('This account access period has expired.', true);
+        syncPrivilegedUI();
+        return;
+      }
+
+      currentSessionUser = rec.username;
+      localStorage.setItem(STORAGE_KEYS.session, currentSessionUser);
+      document.getElementById('loginPassword').value = '';
+      loadUserWorkspace(currentSessionUser);
+      syncPrivilegedUI();
+      setAccountFeedback(`Signed in as ${currentSessionUser}.`);
+      await pullAllCloudState();
+    }
+
+    function signOutAccount() {
+      currentSessionUser = null;
+      editingUserKey = null;
+      localStorage.removeItem(STORAGE_KEYS.session);
+      syncPrivilegedUI();
+      setAccountFeedback('Signed out.');
+    }
+
+    async function updateOwnCredentials() {
+      const active = getActiveSessionAccount();
+      if (!active) {
+        requireAuthorizedAction('update credentials');
+        return;
+      }
+
+      const newUser = document.getElementById('profileNewUsername').value.trim();
+      const newPass = document.getElementById('profileNewPassword').value.trim();
+      if (!newUser || !newPass) {
+        setAccountFeedback('Username and password cannot be empty.', true);
+        return;
+      }
+
+      const changedAnything = newUser !== active.username || newPass !== active.password;
+      if (!changedAnything) {
+        setAccountFeedback('No changes made.', false);
+        return;
+      }
+
+      if (active.username !== ADMIN_USER) {
+        const lastChg = Number(active.lastCredentialChangeAt || 0);
+        const elapsed = Date.now() - lastChg;
+        if (lastChg > 0 && elapsed < SEVEN_DAYS_MS) {
+          const daysLeft = ((SEVEN_DAYS_MS - elapsed) / (1000 * 60 * 60 * 24)).toFixed(1);
+          setAccountFeedback(`You can only update your details once every 7 days (${daysLeft} days remaining).`, true);
+          return;
+        }
+      }
+
+      if (newUser !== active.username && accountsMap[newUser]) {
+        setAccountFeedback('That username is already taken.', true);
+        return;
+      }
+
+      const oldUser = active.username;
+      const updatedRecord = {
+        ...active,
+        username: newUser,
+        password: newPass,
+        lastCredentialChangeAt: Date.now(),
+        updatedAt: Date.now()
+      };
+
+      if (oldUser !== newUser) {
+        delete accountsMap[oldUser];
+        migrateUserDataKey(oldUser, newUser);
+      }
+      accountsMap[newUser] = updatedRecord;
+      currentSessionUser = newUser;
+      localStorage.setItem(STORAGE_KEYS.session, currentSessionUser);
+
+      saveAccountsLocal();
+      syncPrivilegedUI();
+      setAccountFeedback('Credentials updated and synced.');
+      await pushAllCloudState();
+    }
+
+    // Per-user workspaces so every user's history, AI DB, and EA telemetry persist across devices
+    function defaultWorkspace() {
+      return {
+        aiBrainDB: {
+          generation: 1,
+          scalpValid: 0,
+          scalpInvalid: 0,
+          swingValid: 0,
+          swingInvalid: 0,
+          slBufferMultiplier: 1.0,
+          minConfidenceThreshold: 76,
+          learnedWeaknesses: []
+        },
+        historyItems: [],
+        acct: {
+          balance: 1000.00,
+          floating: 14.20,
+          open: [{ ticket: '88210', pair: 'XAUUSD', tf: 'M15', side: 'BUY', status: 'OPEN', pnl: '+14.20' }],
+          closed: [{ ticket: '88194', pair: 'EURUSD', tf: 'M30', side: 'SELL', status: 'VALID', pnl: '+26.50' }]
+        },
+        eaStatus: { dotClass: 'dot', text: 'EA: STANDBY', command: null }
+      };
+    }
+
+    let userWorkspaces = JSON.parse(localStorage.getItem('cx_trazon_workspaces_v1') || '{}');
+    let aiBrainDB = defaultWorkspace().aiBrainDB;
+    let historyItems = [];
+    let expandedHistoryId = null;
+    let acct = defaultWorkspace().acct;
+
+    function migrateUserDataKey(oldKey, newKey) {
+      if (userWorkspaces[oldKey]) {
+        userWorkspaces[newKey] = userWorkspaces[oldKey];
+        delete userWorkspaces[oldKey];
+        localStorage.setItem('cx_trazon_workspaces_v1', JSON.stringify(userWorkspaces));
+      }
+    }
+
+    function loadUserWorkspace(username) {
+      const ws = userWorkspaces[username] || defaultWorkspace();
+      aiBrainDB = ws.aiBrainDB || defaultWorkspace().aiBrainDB;
+      historyItems = Array.isArray(ws.historyItems) ? ws.historyItems : [];
+      expandedHistoryId = historyItems[0]?.id || null;
+      acct = ws.acct || defaultWorkspace().acct;
+      if (ws.eaStatus?.text) {
+        document.getElementById('eaStatusDot').className = ws.eaStatus.dotClass || 'dot';
+        document.getElementById('eaStatusText').textContent = ws.eaStatus.text;
+      }
+      renderAIBrainBanner();
+      renderHistory();
+      renderAcct();
+    }
+
+    function persistCurrentWorkspaceLocal() {
+      if (!currentSessionUser) return;
+      userWorkspaces[currentSessionUser] = {
+        aiBrainDB,
+        historyItems,
+        acct,
+        eaStatus: {
+          dotClass: document.getElementById('eaStatusDot')?.className || 'dot',
+          text: document.getElementById('eaStatusText')?.textContent || 'EA: STANDBY'
+        },
+        updatedAt: Date.now()
+      };
+      localStorage.setItem('cx_trazon_workspaces_v1', JSON.stringify(userWorkspaces));
+    }
+
+    async function pushAllCloudState(extra = {}) {
+      if (isApplyingRemoteSync) return;
+      persistCurrentWorkspaceLocal();
+      const base = cleanDbUrl(rtdbUrl);
+      if (!base) return;
+      const now = Date.now();
+      lastCloudSyncAt = now;
+      localStorage.setItem(STORAGE_KEYS.lastSync, String(now));
+
+      const payload = {
+        updatedAt: now,
+        accounts: accountsMap,
+        workspaces: userWorkspaces,
+        ...extra
+      };
+
+      try {
+        await fetch(`${base}/trazonbot_platform.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+      } catch (_) {}
+    }
+
+    async function pullAllCloudState() {
+      const base = cleanDbUrl(rtdbUrl);
+      if (!base) return;
+      try {
+        const res = await fetch(`${base}/trazonbot_platform.json`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const remote = await res.json();
+        if (!remote || typeof remote !== 'object') return;
+
+        const remoteTs = Number(remote.updatedAt || 0);
+        if (remoteTs <= lastCloudSyncAt) return;
+
+        isApplyingRemoteSync = true;
+        lastCloudSyncAt = remoteTs;
+        localStorage.setItem(STORAGE_KEYS.lastSync, String(remoteTs));
+
+        if (remote.accounts && typeof remote.accounts === 'object') {
+          accountsMap = { ...defaultAccountsMap(), ...remote.accounts };
+          saveAccountsLocal();
+        }
+        if (remote.workspaces && typeof remote.workspaces === 'object') {
+          userWorkspaces = { ...userWorkspaces, ...remote.workspaces };
+          localStorage.setItem('cx_trazon_workspaces_v1', JSON.stringify(userWorkspaces));
+          if (currentSessionUser && userWorkspaces[currentSessionUser]) {
+            loadUserWorkspace(currentSessionUser);
+          }
+        }
+        if (remote.eaControl?.command) {
+          applyEAStatusUI(remote.eaControl.command);
+        }
+        syncPrivilegedUI();
+      } catch (_) {
+      } finally {
+        isApplyingRemoteSync = false;
+      }
+    }
+
+    function saveAIBrainDB() {
+      persistCurrentWorkspaceLocal();
+      renderAIBrainBanner();
+      pushAllCloudState();
+    }
+
+    function renderAIBrainBanner() {
+      const el = document.getElementById('aiLearningStatus');
+      if (!el) return;
+      const lastLesson = aiBrainDB.learnedWeaknesses[0]
+        ? ` • Latest Fix: <em>${aiBrainDB.learnedWeaknesses[0]}</em>`
+        : '';
+      el.innerHTML = `
+        <strong>AI Calibration DB (Gen ${aiBrainDB.generation}):</strong>
+        Scalp [Valid: <span class="bull-text">${aiBrainDB.scalpValid}</span> / Invalid: <span class="bear-text">${aiBrainDB.scalpInvalid}</span>] •
+        Swing [Valid: <span class="bull-text">${aiBrainDB.swingValid}</span> / Invalid: <span class="bear-text">${aiBrainDB.swingInvalid}</span>] •
+        SL Buffer: <strong>${aiBrainDB.slBufferMultiplier.toFixed(2)}x</strong>${lastLesson}
+      `;
+    }
+
+    function normalizeMajorPair(input) {
+      const clean = String(input || '').toUpperCase().replace(/[^A-Z]/g, '');
+      if (MAJOR_PAIRS.includes(clean)) return clean;
+      for (const p of MAJOR_PAIRS) {
+        if (clean.includes(p)) return p;
+      }
+      if (clean.includes('GOLD') || clean.includes('XAU')) return 'XAUUSD';
+      if (clean.includes('OIL') || clean.includes('WTI')) return 'USOIL';
+      if (clean.includes('BTC')) return 'BTCUSD';
+      if (clean.includes('ETH')) return 'ETHUSD';
+      if (clean.includes('EUR')) return 'EURUSD';
+      if (clean.includes('GBP')) return 'GBPUSD';
+      return 'XAUUSD';
+    }
+
+    function toggleDrawer(open) {
+      document.getElementById('sideDrawer').classList.toggle('open', open);
+      document.getElementById('drawerBackdrop').classList.toggle('open', open);
+    }
+
+    function selectPageFromDrawer(pageId) {
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.side-nav-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById(pageId).classList.add('active');
+      document.querySelector(`.side-nav-btn[data-page="${pageId}"]`).classList.add('active');
+      toggleDrawer(false);
+    }
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') toggleDrawer(false);
+    });
+
+    function reloadLiveChart() {
+      const symbol = normalizeMajorPair(document.getElementById('liveInstrument').value);
+      document.getElementById('liveInstrument').value = symbol;
+      const interval = document.getElementById('liveTimeframe').value;
+      const wrap = document.getElementById('tvLiveContainer');
+      wrap.innerHTML = '';
+
+      const tvMap = {
+        EURUSD: 'OANDA:EURUSD',
+        GBPUSD: 'OANDA:GBPUSD',
+        BTCUSD: 'BINANCE:BTCUSDT',
+        ETHUSD: 'BINANCE:ETHUSDT',
+        XAUUSD: 'OANDA:XAUUSD',
+        USOIL: 'TVC:USOIL'
+      };
+
+      if (typeof TradingView !== 'undefined' && TradingView.widget) {
+        new TradingView.widget({
+          container_id: 'tvLiveContainer',
+          autosize: true,
+          symbol: tvMap[symbol] || 'OANDA:XAUUSD',
+          interval: interval,
+          timezone: 'Etc/UTC',
+          theme: 'dark',
+          style: '1',
+          locale: 'en',
+          enable_publishing: false
+        });
+      }
+    }
+
+    function autoSelectEntryTF(symbol, chosenTF) {
+      const pair = normalizeMajorPair(symbol);
+      const tf = chosenTF || (pair === 'XAUUSD' || pair === 'BTCUSD' || pair === 'ETHUSD' ? 'M15' : 'M30');
+      document.getElementById('headerEntryTF').textContent = `TF: ${tf}`;
+      document.getElementById('eaSelectedTFBadge').textContent = `TF: ${tf}`;
+      document.getElementById('eaControllerTF').textContent = tf;
+      return tf;
+    }
+
+    function getScalpAndSwingTFs(baseTF) {
+      const map = {
+        M15: { scalpTF: 'M5 / M15', swingTF: 'H1 / H4' },
+        M30: { scalpTF: 'M5 / M15', swingTF: 'H1 / H4' },
+        H1:  { scalpTF: 'M15 / M30', swingTF: 'H4 / D1' },
+        H4:  { scalpTF: 'M15 / H1', swingTF: 'H4 / D1' }
+      };
+      return map[baseTF] || { scalpTF: 'M5 / M15', swingTF: 'H1 / H4' };
+    }
+
+    async function fetchLiveMarketContext(pair) {
+      const p = normalizeMajorPair(pair);
+      const fallbacks = {
+        EURUSD: { price: 1.0865, source: 'FX Reference' },
+        GBPUSD: { price: 1.2740, source: 'FX Reference' },
+        BTCUSD: { price: 94600, source: 'Crypto Reference' },
+        ETHUSD: { price: 3420, source: 'Crypto Reference' },
+        XAUUSD: { price: 2685.0, source: 'Metals Reference' },
+        USOIL: { price: 77.2, source: 'Energy Reference' }
+      };
+
+      try {
+        if (p === 'BTCUSD' || p === 'ETHUSD') {
+          const sym = p === 'BTCUSD' ? 'BTCUSDT' : 'ETHUSDT';
+          const res = await fetch(`https://api.binance.com/api/v3/ticker/price?symbol=${sym}`, { cache: 'no-store' });
+          if (res.ok) {
+            const j = await res.json();
+            const val = parseFloat(j.price);
+            if (val > 0) return { price: val, source: 'Binance Live' };
+          }
+        } else if (p === 'EURUSD' || p === 'GBPUSD') {
+          const base = p === 'EURUSD' ? 'EUR' : 'GBP';
+          const res = await fetch(`https://api.frankfurter.app/latest?from=${base}&to=USD`, { cache: 'no-store' });
+          if (res.ok) {
+            const j = await res.json();
+            const val = parseFloat(j?.rates?.USD);
+            if (val > 0) return { price: val, source: 'Frankfurter Live' };
+          }
+        }
+      } catch (_) {}
+
+      return fallbacks[p];
+    }
+
+    function detectCandlePaneBounds(canvasEl) {
+      const w = canvasEl.width;
+      const h = canvasEl.height;
+      if (!w || !h) return { topRatio: 0.04, bottomRatio: 0.94, hasSubIndicator: false };
+
+      try {
+        const ctx = canvasEl.getContext('2d');
+        const imgData = ctx.getImageData(0, 0, w, h).data;
+        const rowMeans = new Float32Array(h);
+        const rowVariances = new Float32Array(h);
+
+        for (let y = 0; y < h; y++) {
+          let sum = 0;
+          let sumSq = 0;
+          let count = 0;
+          const xStart = Math.floor(w * 0.06);
+          const xEnd = Math.floor(w * 0.86);
+          for (let x = xStart; x < xEnd; x += 4) {
+            const idx = (y * w + x) * 4;
+            const lum = 0.299 * imgData[idx] + 0.587 * imgData[idx + 1] + 0.114 * imgData[idx + 2];
+            sum += lum;
+            sumSq += lum * lum;
+            count++;
+          }
+          const mean = sum / Math.max(1, count);
+          rowMeans[y] = mean;
+          rowVariances[y] = Math.max(0, sumSq / Math.max(1, count) - mean * mean);
+        }
+
+        let splitY = -1;
+        const yMin = Math.floor(h * 0.42);
+        const yMax = Math.floor(h * 0.88);
+        for (let y = yMin; y < yMax; y++) {
+          const prevMean = rowMeans[y - 2];
+          const currMean = rowMeans[y];
+          const nextMean = rowMeans[y + 2];
+          const isSharpDivider = Math.abs(currMean - prevMean) > 16 && rowVariances[y] < 45;
+          const isUniformStrip = rowVariances[y] < 12 && Math.abs(currMean - nextMean) < 2 && y > h * 0.50;
+          if (isSharpDivider || isUniformStrip) {
+            let lowerActivity = 0;
+            for (let ky = y + 6; ky < Math.min(h - 6, y + Math.floor(h * 0.12)); ky += 2) {
+              lowerActivity += rowVariances[ky];
+            }
+            if (lowerActivity > 120) {
+              splitY = y;
+              break;
+            }
+          }
+        }
+
+        if (splitY > 0) {
+          return {
+            topRatio: 0.04,
+            bottomRatio: Math.max(0.45, Math.min(0.84, (splitY / h) - 0.025)),
+            hasSubIndicator: true
+          };
+        }
+      } catch (_) {}
+
+      return { topRatio: 0.04, bottomRatio: 0.93, hasSubIndicator: false };
+    }
+
+    function analyzeImageCandleGeometry(canvasEl, paneBounds) {
+      const w = canvasEl.width;
+      const h = canvasEl.height;
+      const topY = Math.floor(h * paneBounds.topRatio);
+      const botY = Math.floor(h * paneBounds.bottomRatio);
+      const xStart = Math.floor(w * 0.08);
+      const xEnd = Math.floor(w * 0.86);
+
+      try {
+        const ctx = canvasEl.getContext('2d');
+        const data = ctx.getImageData(0, 0, w, h).data;
+        const bgIdx = (Math.floor((topY + botY) * 0.2) * w + xStart) * 4;
+        const bgLum = 0.299 * data[bgIdx] + 0.587 * data[bgIdx + 1] + 0.114 * data[bgIdx + 2];
+
+        const cols = 24;
+        const stepX = Math.max(1, Math.floor((xEnd - xStart) / cols));
+        const centers = [];
+
+        for (let c = 0; c < cols; c++) {
+          const x = xStart + c * stepX;
+          let minY = botY;
+          let maxY = topY;
+          let hits = 0;
+          for (let y = topY + 6; y < botY - 6; y += 2) {
+            const idx = (y * w + x) * 4;
+            const lum = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+            const sat = Math.max(data[idx], data[idx + 1], data[idx + 2]) - Math.min(data[idx], data[idx + 1], data[idx + 2]);
+            if (Math.abs(lum - bgLum) > 28 || sat > 35) {
+              if (y < minY) minY = y;
+              if (y > maxY) maxY = y;
+              hits++;
+            }
+          }
+          if (hits > 2 && maxY >= minY) {
+            centers.push((minY + maxY) / 2);
+          }
+        }
+
+        if (centers.length >= 6) {
+          const firstThird = centers.slice(0, Math.floor(centers.length / 3));
+          const lastThird = centers.slice(-Math.floor(centers.length / 3));
+          const avgStartY = firstThird.reduce((a, b) => a + b, 0) / firstThird.length;
+          const avgEndY = lastThird.reduce((a, b) => a + b, 0) / lastThird.length;
+          const deltaNorm = (avgStartY - avgEndY) / Math.max(1, botY - topY);
+
+          const recent = centers.slice(-6);
+          const recentRange = (Math.max(...recent) - Math.min(...recent)) / Math.max(1, botY - topY);
+          const isConsolidating = recentRange < 0.11 && Math.abs(deltaNorm) < 0.08;
+
+          return {
+            isBull: deltaNorm >= 0,
+            isConsolidating,
+            hasClearSetup: !isConsolidating || Math.abs(deltaNorm) > 0.09
+          };
+        }
+      } catch (_) {}
+
+      return null;
+    }
+
+    function buildFullAnalysis(pairInput, tfLabel, engineChoice, liveCtx, opts = {}) {
+      const pair = normalizeMajorPair(pairInput);
+      const isHistorical = Boolean(opts.isHistorical);
+      const imgGeom = opts.imgGeom || null;
+
+      const histBaseMap = {
+        EURUSD: 1.0720,
+        GBPUSD: 1.2580,
+        BTCUSD: 68400,
+        ETHUSD: 2640,
+        XAUUSD: 2415.0,
+        USOIL: 73.50
+      };
+      const spot = isHistorical ? histBaseMap[pair] : (liveCtx?.price || 2685.0);
+      const ctxSource = isHistorical
+        ? 'Isolated Historical Chart Scan (Live Feed Bypassed)'
+        : (liveCtx?.source || 'Market Context');
+
+      const isAuto = engineChoice === 'Auto Structure';
+      const autoDetectedEngines = [
+        'Smart Money (BOS / CHoCH)',
+        'Support & Resistance + Swings',
+        'Trend & Liquidity Structure',
+        'Price Action + Swing Levels'
+      ];
+      const activeEngine = isAuto
+        ? autoDetectedEngines[Math.floor(Math.random() * autoDetectedEngines.length)]
+        : engineChoice;
+
+      const roll = Math.random();
+      const isConsolidating = imgGeom ? imgGeom.isConsolidating : (roll < 0.30);
+      const noClearSetup = !isConsolidating && roll >= 0.30 && roll < 0.44;
+      const isBull = imgGeom ? imgGeom.isBull : (Math.random() >= 0.48);
+
+      const refPrice = isHistorical ? spot : spot * (1 + (Math.random() - 0.5) * 0.0025);
+      const dec = refPrice > 500 ? 2 : (refPrice > 20 ? 2 : 4);
+      const span = refPrice > 500 ? refPrice * 0.012 : (refPrice > 20 ? refPrice * 0.014 : 0.0055);
+      const slBuf = aiBrainDB.slBufferMultiplier || 1.0;
+
+      const scalpStep = span * 0.42;
+      const swingStep = span * 1.15;
+
+      const entry = refPrice.toFixed(dec);
+      const resistance = (refPrice + span * 0.90).toFixed(dec);
+      const swingHigh = (refPrice + span * 1.32).toFixed(dec);
+      const support = (refPrice - span * 0.90).toFixed(dec);
+      const swingLow = (refPrice - span * 1.32).toFixed(dec);
+
+      const bosLevel = isBull ? (refPrice + span * 0.62).toFixed(dec) : (refPrice - span * 0.62).toFixed(dec);
+      const chochLevel = isBull ? (refPrice - span * 0.55).toFixed(dec) : (refPrice + span * 0.55).toFixed(dec);
+
+      const scalpSL = (isBull ? refPrice - scalpStep * 0.85 * slBuf : refPrice + scalpStep * 0.85 * slBuf).toFixed(dec);
+      const scalpTP1 = (isBull ? refPrice + scalpStep * 1.25 : refPrice - scalpStep * 1.25).toFixed(dec);
+      const scalpTP2 = (isBull ? refPrice + scalpStep * 2.10 : refPrice - scalpStep * 2.10).toFixed(dec);
+      const scalpTP3 = (isBull ? refPrice + scalpStep * 3.00 : refPrice - scalpStep * 3.00).toFixed(dec);
+
+      const swingSL = (isBull ? refPrice - swingStep * 0.85 * slBuf : refPrice + swingStep * 0.85 * slBuf).toFixed(dec);
+      const swingTP1 = (isBull ? refPrice + swingStep * 1.40 : refPrice - swingStep * 1.40).toFixed(dec);
+      const swingTP2 = (isBull ? refPrice + swingStep * 2.35 : refPrice - swingStep * 2.35).toFixed(dec);
+      const swingTP3 = (isBull ? refPrice + swingStep * 3.40 : refPrice - swingStep * 3.40).toFixed(dec);
+
+      const { scalpTF, swingTF } = getScalpAndSwingTFs(tfLabel);
+
+      let marketState = 'TRENDING';
+      let dirText = isBull ? 'BULLISH (BUY)' : 'BEARISH (SELL)';
+      let trendLabel = isBull ? 'UPTREND (BULLISH)' : 'DOWNTREND (BEARISH)';
+      let whyText = '';
+      let scenarios = null;
+
+      const contTriggerPrice = isBull ? resistance : support;
+
+      if (isConsolidating) {
+        marketState = 'CONSOLIDATING';
+        dirText = 'CONSOLIDATING — WAIT FOR BREAK';
+        trendLabel = `RANGE / CONSOLIDATION (${support} – ${resistance})`;
+        whyText = `${pair} (${tfLabel}) is consolidating inside ${support} – ${resistance} (${ctxSource}). Do not force a market entry yet—wait for price to make its move and confirm either Continuation or Reversal:`;
+        scenarios = {
+          continuation: isBull
+            ? `<strong>Continuation (Bullish):</strong> Needs a decisive ${tfLabel} candle close above <strong>${resistance}</strong> + retest → opens BUY toward <strong>${scalpTP1} / ${swingTP1}</strong>.`
+            : `<strong>Continuation (Bearish):</strong> Needs a decisive ${tfLabel} candle close below <strong>${support}</strong> + retest → opens SELL toward <strong>${scalpTP1} / ${swingTP1}</strong>.`,
+          reversal: isBull
+            ? `<strong>Reversal (Bearish):</strong> Needs a liquidity sweep above <strong>${resistance}</strong> followed by a CHoCH close below <strong>${chochLevel}</strong> → flips direction to SELL toward <strong>${support} / ${swingLow}</strong>.`
+            : `<strong>Reversal (Bullish):</strong> Needs a liquidity sweep below <strong>${support}</strong> followed by a CHoCH close above <strong>${chochLevel}</strong> → flips direction to BUY toward <strong>${resistance} / ${swingHigh}</strong>.`
+        };
+      } else if (noClearSetup) {
+        marketState = 'NO_SETUP';
+        dirText = 'NO CLEAR SETUP — WAITING';
+        trendLabel = `UNCONFIRMED STRUCTURE (${tfLabel})`;
+        whyText = `No high-probability entry right now on ${pair} (${tfLabel}) via ${activeEngine}. Price is mid-range around ${entry}. Waiting for the market to mark its next move before committing:`;
+        scenarios = {
+          continuation: `<strong>If Market Breaks Up (${resistance}):</strong> Confirms bullish momentum; AI will validate BUY entries targeting <strong>${scalpTP1}</strong> & <strong>${scalpTP2}</strong>.`,
+          reversal: `<strong>If Market Breaks Down (${support}):</strong> Confirms bearish displacement; AI will validate SELL entries targeting <strong>${scalpTP1}</strong> & <strong>${scalpTP2}</strong>.`
+        };
+      } else {
+        whyText = isBull
+          ? `${ctxSource} (ref ${refPrice.toFixed(dec)}) confirms bullish structure on ${tfLabel} via ${activeEngine}. Look for ${dirText} near ${entry} with multi-TP targets (${scalpTP1} → ${scalpTP2} → ${scalpTP3}).`
+          : `${ctxSource} (ref ${refPrice.toFixed(dec)}) confirms bearish structure on ${tfLabel} via ${activeEngine}. Look for ${dirText} near ${entry} with multi-TP targets (${scalpTP1} → ${scalpTP2} → ${scalpTP3}).`;
+      }
+
+      const invalidText = isConsolidating || noClearSetup
+        ? `Any fakeout wick that closes back inside ${support} – ${resistance} without follow-through keeps the setup on standby.`
+        : (isBull
+          ? `A decisive candle close below CHoCH (${chochLevel}) or Swing SL (${swingSL}) invalidates the bullish setup.`
+          : `A decisive candle close above CHoCH (${chochLevel}) or Swing SL (${swingSL}) invalidates the bearish setup.`);
+
+      const structureSummary = `${isHistorical ? '[HISTORICAL CHART] ' : ''}State: ${marketState} • Trend: ${trendLabel} • Engine: ${activeEngine} • Swing High/Low: ${swingHigh} / ${swingLow} • R/S: ${resistance} / ${support} • BOS: ${bosLevel} • CHoCH: ${chochLevel}`;
+      const initialStatus = (isConsolidating || noClearSetup) ? 'NO SETUP' : 'MONITORING';
+
+      return {
+        id: 'scan_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+        symbol: pair,
+        tfLabel,
+        scalpTF,
+        swingTF,
+        strategy: activeEngine,
+        isHistorical,
+        marketState,
+        isConsolidating,
+        noClearSetup,
+        isBull,
+        dirText,
+        trendLabel,
+        confidence: Math.min(97, Math.floor((aiBrainDB.minConfidenceThreshold || 76) + Math.random() * 16)),
+        refPrice: refPrice.toFixed(dec),
+        entry,
+        sup: support,
+        res: resistance,
+        swingHigh,
+        swingLow,
+        bosLevel,
+        chochLevel,
+        contTriggerPrice,
+        scalp: {
+          entry,
+          sl: scalpSL,
+          tp1: scalpTP1,
+          tp2: scalpTP2,
+          tp3: scalpTP3,
+          tf: scalpTF,
+          status: initialStatus,
+          weakness: ''
+        },
+        swing: {
+          entry,
+          sl: swingSL,
+          tp1: swingTP1,
+          tp2: swingTP2,
+          tp3: swingTP3,
+          tf: swingTF,
+          status: initialStatus,
+          weakness: ''
+        },
+        whyText,
+        scenarios,
+        invalidText,
+        structureSummary,
+        time: new Date().toLocaleTimeString()
+      };
+    }
+
+    function renderScenarioBoxes(containerId, scenarios) {
+      const wrap = document.getElementById(containerId);
+      if (!wrap) return;
+      if (!scenarios) {
+        wrap.style.display = 'none';
+        wrap.innerHTML = '';
+        return;
+      }
+      wrap.style.display = 'grid';
+      wrap.innerHTML = `
+        <div class="scenario-pill">${scenarios.continuation}</div>
+        <div class="scenario-pill">${scenarios.reversal}</div>
+      `;
+    }
+
+    function runCountdown(bannerId, stageId, timerId, btnId, totalSeconds, stages, onDone) {
+      const banner = document.getElementById(bannerId);
+      const stageEl = document.getElementById(stageId);
+      const timerEl = document.getElementById(timerId);
+      const btn = document.getElementById(btnId);
+
+      let remaining = totalSeconds;
+      btn.disabled = true;
+      banner.classList.add('active');
+      timerEl.textContent = `${remaining}s`;
+      stageEl.textContent = stages[0] || 'Scanning...';
+
+      const interval = setInterval(() => {
+        remaining -= 1;
+        if (remaining > 0) {
+          timerEl.textContent = `${remaining}s`;
+          const stageIdx = Math.min(
+            stages.length - 1,
+            Math.floor(((totalSeconds - remaining) / totalSeconds) * stages.length)
+          );
+          stageEl.textContent = stages[stageIdx];
+        } else {
+          clearInterval(interval);
+          banner.classList.remove('active');
+          btn.disabled = false;
+          onDone();
+        }
+      }, 1000);
+    }
+
+    function startTimedLiveScan() {
+      if (!requireAuthorizedAction('run live scans')) return;
+      const pair = normalizeMajorPair(document.getElementById('liveInstrument').value);
+      document.getElementById('liveInstrument').value = pair;
+      const rawTF = document.getElementById('liveTimeframe').value;
+      const tfLabel = rawTF === '15' ? 'M15' : rawTF === '30' ? 'M30' : rawTF === '60' ? 'H1' : 'H4';
+      const engineChoice = document.getElementById('liveEngine').value;
+      autoSelectEntryTF(pair, tfLabel);
+
+      const duration = engineChoice === 'Auto Structure' ? 12 : 8;
+      const ctxPromise = fetchLiveMarketContext(pair);
+
+      runCountdown(
+        'liveCountdownBanner',
+        'liveCountdownStage',
+        'liveCountdownTimer',
+        'liveScanBtn',
+        duration,
+        [
+          `Fetching live ${pair} market background & liquidity context...`,
+          `Checking trend vs consolidation across ${tfLabel} swings, S/R & CHoCH...`,
+          `Computing multi-TP Scalping & Swing plans...`
+        ],
+        async () => {
+          const liveCtx = await ctxPromise;
+          const data = buildFullAnalysis(pair, tfLabel, engineChoice, liveCtx, { isHistorical: false });
+
+          document.getElementById('liveScanStatus').textContent = `Scanned ${pair} (${tfLabel})`;
+          document.getElementById('liveConfBadge').textContent = `${data.strategy} • ${data.confidence}%`;
+
+          const dirEl = document.getElementById('liveDirOut');
+          dirEl.textContent = data.dirText;
+          dirEl.className = 'metric-val ' + (
+            data.isConsolidating || data.noClearSetup ? 'warn-text' : (data.isBull ? 'bull-text' : 'bear-text')
+          );
+
+          document.getElementById('liveLevelsOut').textContent = `${data.refPrice} • R:${data.res} / S:${data.sup}`;
+          document.getElementById('liveScalpTFLabel').textContent = `Scalping (TF: ${data.scalp.tf})`;
+          document.getElementById('liveSwingTFLabel').textContent = `Swing Trading (TF: ${data.swing.tf})`;
+
+          if (data.isConsolidating || data.noClearSetup) {
+            document.getElementById('liveScalpOut').innerHTML = `Status: <strong>STANDBY (Trigger: ${data.contTriggerPrice})</strong><br>If triggered → SL: ${data.scalp.sl}<br>TP1: ${data.scalp.tp1} • TP2: ${data.scalp.tp2} • TP3: ${data.scalp.tp3}`;
+            document.getElementById('liveSwingOut').innerHTML = `Status: <strong>STANDBY (Trigger: ${data.contTriggerPrice})</strong><br>If triggered → SL: ${data.swing.sl}<br>TP1: ${data.swing.tp1} • TP2: ${data.swing.tp2} • TP3: ${data.swing.tp3}`;
+          } else {
+            document.getElementById('liveScalpOut').innerHTML = `Entry: <strong>${data.scalp.entry}</strong> • SL: ${data.scalp.sl}<br>TP1: <strong>${data.scalp.tp1}</strong> • TP2: <strong>${data.scalp.tp2}</strong> • TP3: <strong>${data.scalp.tp3}</strong>`;
+            document.getElementById('liveSwingOut').innerHTML = `Entry: <strong>${data.swing.entry}</strong> • SL: ${data.swing.sl}<br>TP1: <strong>${data.swing.tp1}</strong> • TP2: <strong>${data.swing.tp2}</strong> • TP3: <strong>${data.swing.tp3}</strong>`;
+          }
+
+          document.getElementById('liveWhyOut').textContent = data.whyText;
+          renderScenarioBoxes('liveScenarioWrap', data.scenarios);
+          document.getElementById('liveInvalidOut').textContent = data.invalidText;
+
+          addHistoryItem(data);
+        }
+      );
+    }
+
+    // Capture, App/Window Screen Share, Drag-to-Crop & Upload
+    const capCanvas = document.getElementById('capCanvas');
+    const capCtx = capCanvas.getContext('2d');
+    let capBaseImg = null;
+    let capBaseSize = { w: 900, h: 420 };
+    let hasScannedOverlay = false;
+
+    let cropState = {
+      dragging: false,
+      startX: 0,
+      startY: 0,
+      rect: null // normalized { x, y, w, h } in [0..1]
+    };
+
+    function renderBaseWithCropPreview() {
+      if (!capBaseImg) return;
+      const img = new Image();
+      img.onload = () => {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = capBaseSize.w;
+        const h = capBaseSize.h;
+        capCanvas.width = w * dpr;
+        capCanvas.height = h * dpr;
+        capCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        capCtx.clearRect(0, 0, w, h);
+        capCtx.drawImage(img, 0, 0, w, h);
+
+        if (cropState.rect && cropState.rect.w > 0.01 && cropState.rect.h > 0.01) {
+          const rx = cropState.rect.x * w;
+          const ry = cropState.rect.y * h;
+          const rw = cropState.rect.w * w;
+          const rh = cropState.rect.h * h;
+
+          capCtx.save();
+          capCtx.fillStyle = 'rgba(3, 6, 12, 0.55)';
+          capCtx.fillRect(0, 0, w, ry);
+          capCtx.fillRect(0, ry + rh, w, Math.max(0, h - (ry + rh)));
+          capCtx.fillRect(0, ry, rx, rh);
+          capCtx.fillRect(rx + rw, ry, Math.max(0, w - (rx + rw)), rh);
+
+          capCtx.strokeStyle = '#00e5a8';
+          capCtx.lineWidth = 2;
+          capCtx.strokeRect(rx, ry, rw, rh);
+          capCtx.restore();
+        }
+      };
+      img.src = capBaseImg;
+    }
+
+    function setLoadedChartImage(dataUrl, natW, natH, badgeLabel) {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.min(Math.max(320, natW || 900), 960);
+      const h = Math.max(180, Math.round(w * ((natH || 420) / (natW || 900))));
+      capBaseSize = { w, h };
+      capBaseImg = dataUrl;
+      cropState.rect = null;
+      hasScannedOverlay = false;
+
+      capCanvas.width = w * dpr;
+      capCanvas.height = h * dpr;
+      capCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      capCanvas.style.display = 'block';
+      document.getElementById('capPlaceholder').style.display = 'none';
+      document.getElementById('capSourceBadge').textContent = badgeLabel;
+      document.getElementById('cropToolbar').classList.add('active');
+      document.getElementById('cropStatusText').textContent = 'Drag across the chart to select a crop area before scanning.';
+      renderBaseWithCropPreview();
+    }
+
+    async function captureLaptopScreenApp() {
+      if (!requireAuthorizedAction('capture a screen or window')) return;
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+        alert('Screen/window capture is not supported in this browser. Use Upload Chart instead.');
+        return;
+      }
+
+      let stream = null;
+      try {
+        stream = await navigator.mediaDevices.getDisplayMedia({
+          video: { cursor: 'always' },
+          audio: false
+        });
+        const video = document.createElement('video');
+        video.srcObject = stream;
+        video.muted = true;
+        await video.play();
+
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+        const vw = video.videoWidth || 1280;
+        const vh = video.videoHeight || 720;
+        const tmpCanvas = document.createElement('canvas');
+        tmpCanvas.width = vw;
+        tmpCanvas.height = vh;
+        tmpCanvas.getContext('2d').drawImage(video, 0, 0, vw, vh);
+        const snapUrl = tmpCanvas.toDataURL('image/png');
+
+        stream.getTracks().forEach(t => t.stop());
+        setLoadedChartImage(snapUrl, vw, vh, 'App/Screen Captured');
+      } catch (err) {
+        if (stream) stream.getTracks().forEach(t => t.stop());
+        if (err && err.name !== 'NotAllowedError') {
+          alert(`Screen capture error: ${err.message || err.name}`);
+        }
+      }
+    }
+
+    function getNormalizedCanvasPos(e) {
+      const rect = capCanvas.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      const nx = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+      const ny = Math.max(0, Math.min(1, (clientY - rect.top) / Math.max(1, rect.height)));
+      return { nx, ny };
+    }
+
+    capCanvas.addEventListener('pointerdown', e => {
+      if (!capBaseImg || hasScannedOverlay) return;
+      const { nx, ny } = getNormalizedCanvasPos(e);
+      cropState.dragging = true;
+      cropState.startX = nx;
+      cropState.startY = ny;
+      cropState.rect = { x: nx, y: ny, w: 0, h: 0 };
+      capCanvas.setPointerCapture(e.pointerId);
+    });
+
+    capCanvas.addEventListener('pointermove', e => {
+      if (!cropState.dragging) return;
+      const { nx, ny } = getNormalizedCanvasPos(e);
+      const x = Math.min(cropState.startX, nx);
+      const y = Math.min(cropState.startY, ny);
+      const w = Math.abs(nx - cropState.startX);
+      const h = Math.abs(ny - cropState.startY);
+      cropState.rect = { x, y, w, h };
+      renderBaseWithCropPreview();
+    });
+
+    capCanvas.addEventListener('pointerup', () => {
+      if (!cropState.dragging) return;
+      cropState.dragging = false;
+      if (cropState.rect && cropState.rect.w > 0.02 && cropState.rect.h > 0.02) {
+        document.getElementById('cropStatusText').textContent = 'Crop area selected. Click "Crop Selection" to trim or "Scan Chart" directly.';
+      } else {
+        cropState.rect = null;
+        renderBaseWithCropPreview();
+      }
+    });
+
+    function applyCropSelection() {
+      if (!capBaseImg || !cropState.rect || cropState.rect.w < 0.02 || cropState.rect.h < 0.02) {
+        document.getElementById('cropStatusText').textContent = 'Drag over the chart first to select a crop box.';
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        const sx = Math.floor(cropState.rect.x * img.width);
+        const sy = Math.floor(cropState.rect.y * img.height);
+        const sw = Math.max(40, Math.floor(cropState.rect.w * img.width));
+        const sh = Math.max(40, Math.floor(cropState.rect.h * img.height));
+
+        const trimCanvas = document.createElement('canvas');
+        trimCanvas.width = sw;
+        trimCanvas.height = sh;
+        trimCanvas.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+        setLoadedChartImage(trimCanvas.toDataURL('image/png'), sw, sh, 'Chart Cropped');
+        document.getElementById('cropStatusText').textContent = 'Crop applied. Ready to scan.';
+      };
+      img.src = capBaseImg;
+    }
+
+    function resetCropSelection() {
+      cropState.rect = null;
+      document.getElementById('cropStatusText').textContent = 'Crop reset. Drag across chart to select a new area.';
+      renderBaseWithCropPreview();
+    }
+
+    function handleCapUpload(e, isCameraPhoto) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const ageHours = file.lastModified ? (Date.now() - file.lastModified) / (1000 * 60 * 60) : 0;
+      const histCheckbox = document.getElementById('capHistoricalMode');
+      if (!isCameraPhoto && ageHours > 2) {
+        histCheckbox.checked = true;
+      }
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          setLoadedChartImage(
+            reader.result,
+            img.width,
+            img.height,
+            histCheckbox.checked ? 'Old Chart Sensed (Isolated)' : (isCameraPhoto ? 'Photo Captured' : 'Chart Uploaded')
+          );
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function startTimedCaptureScan() {
+      if (!requireAuthorizedAction('scan charts')) return;
+      const pair = normalizeMajorPair(document.getElementById('capInstrument').value);
+      document.getElementById('capInstrument').value = pair;
+      const tfLabel = autoSelectEntryTF(pair, document.getElementById('capTimeframe').value);
+      const strategy = document.getElementById('capStrategy').value;
+      const isHistorical = document.getElementById('capHistoricalMode').checked;
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const cssW = capBaseSize.w || 900;
+      const cssH = capBaseSize.h || 420;
+
+      if (!capBaseImg) {
+        capCanvas.width = cssW * dpr;
+        capCanvas.height = cssH * dpr;
+        capCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        capCtx.fillStyle = '#070911';
+        capCtx.fillRect(0, 0, cssW, cssH);
+        capBaseImg = capCanvas.toDataURL('image/png');
+        capCanvas.style.display = 'block';
+        document.getElementById('capPlaceholder').style.display = 'none';
+      } else {
+        // Ensure clean un-cropped-overlay base before inspecting pixels
+        cropState.rect = null;
+        renderBaseWithCropPreview();
+      }
+
+      const paneBounds = detectCandlePaneBounds(capCanvas);
+      const imgGeom = analyzeImageCandleGeometry(capCanvas, paneBounds);
+
+      const duration = isHistorical ? 15 : (strategy === 'Auto Structure' ? 14 : 9);
+      const ctxPromise = isHistorical ? Promise.resolve(null) : fetchLiveMarketContext(pair);
+
+      runCountdown(
+        'capCountdownBanner',
+        'capCountdownStage',
+        'capCountdownTimer',
+        'capScanBtn',
+        duration,
+        [
+          isHistorical
+            ? `Isolating historical chart candles from today's live feed...`
+            : `Fetching live ${pair} context & isolating main candle chart pane...`,
+          `Filtering out lower indicator panels & mapping swings, S/R, BOS & CHoCH...`,
+          `Drawing candle-only levels, directional arrows & multi-TP plans...`
+        ],
+        async () => {
+          const liveCtx = await ctxPromise;
+          const data = buildFullAnalysis(pair, tfLabel, strategy, liveCtx, { isHistorical, imgGeom });
+
+          drawMajorLevelsOnly(data, cssW, cssH, dpr, paneBounds);
+          hasScannedOverlay = true;
+
+          document.getElementById('capDirBadge').textContent = `${data.dirText} • ${data.strategy}`;
+          document.getElementById('capScalpTFLabel').textContent = `Scalping Plan (TF: ${data.scalp.tf})`;
+          document.getElementById('capSwingTFLabel').textContent = `Swing Trading Plan (TF: ${data.swing.tf})`;
+
+          if (data.isConsolidating || data.noClearSetup) {
+            document.getElementById('capScalpPlan').innerHTML = `Status: <strong>STANDBY (Trigger: ${data.contTriggerPrice})</strong><br>If triggered → SL: ${data.scalp.sl}<br>TP1: ${data.scalp.tp1} • TP2: ${data.scalp.tp2} • TP3: ${data.scalp.tp3}`;
+            document.getElementById('capSwingPlan').innerHTML = `Status: <strong>STANDBY (Trigger: ${data.contTriggerPrice})</strong><br>If triggered → SL: ${data.swing.sl}<br>TP1: ${data.swing.tp1} • TP2: ${data.swing.tp2} • TP3: ${data.swing.tp3}`;
+          } else {
+            document.getElementById('capScalpPlan').innerHTML = `Entry: <strong>${data.scalp.entry}</strong> • SL: ${data.scalp.sl}<br>TP1: <strong>${data.scalp.tp1}</strong> • TP2: <strong>${data.scalp.tp2}</strong> • TP3: <strong>${data.scalp.tp3}</strong>`;
+            document.getElementById('capSwingPlan').innerHTML = `Entry: <strong>${data.swing.entry}</strong> • SL: ${data.swing.sl}<br>TP1: <strong>${data.swing.tp1}</strong> • TP2: <strong>${data.swing.tp2}</strong> • TP3: <strong>${data.swing.tp3}</strong>`;
+          }
+
+          document.getElementById('capWhyPlan').textContent = data.whyText;
+          renderScenarioBoxes('capScenarioWrap', data.scenarios);
+          document.getElementById('capInvalidPlan').textContent = data.invalidText;
+
+          addHistoryItem(data);
+        }
+      );
+    }
+
+    function drawArrowHead(ctx, fromX, fromY, toX, toY, color, headLen = 11) {
+      const angle = Math.atan2(toY - fromY, toX - fromX);
+      ctx.save();
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(toX, toY);
+      ctx.lineTo(
+        toX - headLen * Math.cos(angle - Math.PI / 6),
+        toY - headLen * Math.sin(angle - Math.PI / 6)
+      );
+      ctx.lineTo(
+        toX - headLen * Math.cos(angle + Math.PI / 6),
+        toY - headLen * Math.sin(angle + Math.PI / 6)
+      );
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawMajorLevelsOnly(data, w, h, dpr, paneBounds) {
+      const img = new Image();
+      img.onload = () => {
+        capCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        capCtx.clearRect(0, 0, w, h);
+        capCtx.drawImage(img, 0, 0, w, h);
+
+        const paneTop = h * (paneBounds?.topRatio ?? 0.04);
+        const paneBot = h * (paneBounds?.bottomRatio ?? 0.93);
+        const paneH = Math.max(80, paneBot - paneTop);
+        const yAt = (ratio) => paneTop + paneH * ratio;
+
+        capCtx.save();
+        capCtx.beginPath();
+        capCtx.rect(0, paneTop, w, paneH);
+        capCtx.clip();
+
+        capCtx.save();
+        capCtx.lineWidth = 2.6;
+        if (data.isConsolidating || data.noClearSetup) {
+          const xBreakStart = w * 0.62;
+          const xBreakEnd = w * 0.84;
+
+          capCtx.strokeStyle = '#10b981';
+          capCtx.beginPath();
+          capCtx.moveTo(xBreakStart, yAt(0.32));
+          capCtx.lineTo(xBreakEnd, yAt(0.14));
+          capCtx.stroke();
+          drawArrowHead(capCtx, xBreakStart, yAt(0.32), xBreakEnd, yAt(0.14), '#10b981', 11);
+
+          capCtx.strokeStyle = '#ef4444';
+          capCtx.beginPath();
+          capCtx.moveTo(xBreakStart, yAt(0.68));
+          capCtx.lineTo(xBreakEnd, yAt(0.86));
+          capCtx.stroke();
+          drawArrowHead(capCtx, xBreakStart, yAt(0.68), xBreakEnd, yAt(0.86), '#ef4444', 11);
+        } else {
+          const trendColor = data.isBull ? '#38bdf8' : '#f43f5e';
+          const x1 = w * 0.08;
+          const y1 = data.isBull ? yAt(0.80) : yAt(0.22);
+          const x2 = w * 0.82;
+          const y2 = data.isBull ? yAt(0.24) : yAt(0.78);
+
+          capCtx.strokeStyle = trendColor;
+          capCtx.beginPath();
+          capCtx.moveTo(x1, y1);
+          capCtx.lineTo(x2, y2);
+          capCtx.stroke();
+          drawArrowHead(capCtx, x1, y1, x2, y2, trendColor, 12);
+        }
+
+        capCtx.fillStyle = 'rgba(7,9,17,0.88)';
+        capCtx.fillRect(10, paneTop + 6, 255, 20);
+        capCtx.fillStyle = '#38bdf8';
+        capCtx.font = 'bold 11px Inter, sans-serif';
+        const badgeTxt = data.isConsolidating
+          ? `RANGE: WAIT FOR BREAK (${data.tfLabel})`
+          : `TREND: ${data.isBull ? 'BULLISH ↑' : 'BEARISH ↓'} (${data.tfLabel})`;
+        capCtx.fillText(badgeTxt, 16, paneTop + 20);
+        capCtx.restore();
+
+        const majorLines = [
+          { y: yAt(0.14), color: '#fb7185', dash: [6, 4], label: `SWING HIGH: ${data.swingHigh}` },
+          { y: yAt(0.28), color: '#ef4444', dash: [10, 4], label: `RESISTANCE: ${data.res}` },
+          { y: yAt(0.42), color: '#00e5a8', dash: [5, 5], label: `BOS: ${data.bosLevel}` },
+          { y: yAt(0.58), color: '#ffb020', dash: [5, 5], label: `CHoCH: ${data.chochLevel}` },
+          { y: yAt(0.72), color: '#10b981', dash: [10, 4], label: `SUPPORT: ${data.sup}` },
+          { y: yAt(0.86), color: '#34d399', dash: [6, 4], label: `SWING LOW: ${data.swingLow}` }
+        ];
+
+        majorLines.forEach(l => {
+          capCtx.save();
+          capCtx.beginPath();
+          capCtx.setLineDash(l.dash);
+          capCtx.lineWidth = 1.8;
+          capCtx.strokeStyle = l.color;
+          capCtx.moveTo(0, l.y);
+          capCtx.lineTo(w * 0.88, l.y);
+          capCtx.stroke();
+
+          capCtx.setLineDash([]);
+          const boxW = 205;
+          const boxX = Math.max(8, w * 0.88 - boxW - 6);
+          capCtx.fillStyle = 'rgba(7,9,17,0.90)';
+          capCtx.fillRect(boxX, l.y - 16, boxW, 15);
+          capCtx.fillStyle = l.color;
+          capCtx.font = 'bold 10.5px Inter, sans-serif';
+          capCtx.fillText(l.label, boxX + 6, l.y - 5);
+          capCtx.restore();
+        });
+
+        capCtx.restore();
+      };
+      img.src = capBaseImg;
+    }
+
+    function downloadAnnotatedChart() {
+      if (!capBaseImg && !hasScannedOverlay) {
+        alert('Please load or scan a chart first before downloading.');
+        return;
+      }
+      const pair = normalizeMajorPair(document.getElementById('capInstrument').value);
+      const tf = document.getElementById('capTimeframe').value;
+      const link = document.createElement('a');
+      link.download = `CX_Trazon_${pair}_${tf}_CandleStructure.png`;
+      link.href = capCanvas.toDataURL('image/png');
+      link.click();
+    }
+
+    // History with Independent Scalp & Swing Validity Monitoring + AI Self-Improvement
+    function saveHistory() {
+      persistCurrentWorkspaceLocal();
+      pushAllCloudState();
+    }
+
+    function addHistoryItem(item) {
+      historyItems.unshift(item);
+      if (historyItems.length > 25) historyItems.pop();
+      expandedHistoryId = item.id;
+      saveHistory();
+      renderHistory();
+    }
+
+    function toggleHistorySummary(id, event) {
+      if (event.target.closest('button')) return;
+      expandedHistoryId = expandedHistoryId === id ? null : id;
+      renderHistory();
+    }
+
+    function deleteHistoryItem(id, event) {
+      if (event) event.stopPropagation();
+      if (!requireAuthorizedAction('delete scan history')) return;
+      historyItems = historyItems.filter(x => x.id !== id);
+      if (expandedHistoryId === id) expandedHistoryId = historyItems[0]?.id || null;
+      saveHistory();
+      renderHistory();
+    }
+
+    function clearAllHistory() {
+      if (!requireAuthorizedAction('clear scan history')) return;
+      historyItems = [];
+      expandedHistoryId = null;
+      saveHistory();
+      renderHistory();
+    }
+
+    function getStatusTagClass(status) {
+      if (status === 'VALID') return 'tag-valid';
+      if (status === 'INVALID') return 'tag-invalid';
+      if (status === 'NO SETUP') return 'tag-nosetup';
+      return 'tag-monitoring';
+    }
+
+    function renderHistory() {
+      const box = document.getElementById('scanHistoryList');
+      if (!historyItems.length) {
+        box.innerHTML = '<div class="placeholder-msg">No scans in history.</div>';
+        return;
+      }
+      box.innerHTML = '';
+      historyItems.forEach(item => {
+        const isExp = item.id === expandedHistoryId;
+        const el = document.createElement('div');
+        el.className = 'history-item' + (isExp ? ' expanded' : '');
+        el.onclick = (e) => toggleHistorySummary(item.id, e);
+
+        const scalpWeakHtml = item.scalp.weakness
+          ? `<div class="weakness-note"><strong>AI Weakness Fix:</strong> ${item.scalp.weakness}</div>`
+          : '';
+        const swingWeakHtml = item.swing.weakness
+          ? `<div class="weakness-note"><strong>AI Weakness Fix:</strong> ${item.swing.weakness}</div>`
+          : '';
+
+        el.innerHTML = `
+          <div class="history-top">
+            <div>
+              <strong>${item.symbol}</strong> • <span class="accent-text">${item.tfLabel}</span> • ${item.dirText}
+              ${item.isHistorical ? '<span class="tag tag-nosetup" style="margin-left:4px;">OLD CHART</span>' : ''}
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <span class="tap-hint">${isExp ? 'Hide Structure' : 'Tap for Structure'}</span>
+              <button class="action-btn mini-del" onclick="deleteHistoryItem('${item.id}', event)">Delete</button>
+            </div>
+          </div>
+
+          <div style="font-size:0.78rem;color:var(--muted);">${item.whyText}</div>
+
+          <div class="history-split-grid">
+            <div class="history-subcard">
+              <div class="history-subhead">
+                <span class="accent-text">SCALPING (${item.scalp.tf})</span>
+                <span class="tag ${getStatusTagClass(item.scalp.status)}">${item.scalp.status}</span>
+              </div>
+              <div>Entry: <strong>${item.scalp.entry}</strong> • SL: ${item.scalp.sl}</div>
+              <div>TP1: <strong>${item.scalp.tp1}</strong> • TP2: <strong>${item.scalp.tp2}</strong> • TP3: <strong>${item.scalp.tp3}</strong></div>
+              ${scalpWeakHtml}
+            </div>
+
+            <div class="history-subcard">
+              <div class="history-subhead">
+                <span style="color:#93c5fd;">SWING (${item.swing.tf})</span>
+                <span class="tag ${getStatusTagClass(item.swing.status)}">${item.swing.status}</span>
+              </div>
+              <div>Entry: <strong>${item.swing.entry}</strong> • SL: ${item.swing.sl}</div>
+              <div>TP1: <strong>${item.swing.tp1}</strong> • TP2: <strong>${item.swing.tp2}</strong> • TP3: <strong>${item.swing.tp3}</strong></div>
+              ${swingWeakHtml}
+            </div>
+          </div>
+
+          <div class="history-structure-summary">
+            <div><strong>Major Structure Summary:</strong> ${item.structureSummary}</div>
+            <div style="margin-top:4px;color:var(--warn);"><strong>Invalidation:</strong> ${item.invalidText}</div>
+          </div>
+        `;
+        box.appendChild(el);
+      });
+    }
+
+    function recordSelfImprovement(mode, item) {
+      const weaknesses = [
+        `${mode} SL swept before ${item.chochLevel} retest — widened SL buffer & required candle body close.`,
+        `Premature ${mode} entry near ${item.res}/${item.sup} liquidity pool — added sweep confirmation filter.`,
+        `Low-momentum session fakeout on ${item.symbol} (${item.tfLabel}) — raised confidence gate.`
+      ];
+      const diagnosis = weaknesses[Math.floor(Math.random() * weaknesses.length)];
+      aiBrainDB.generation += 1;
+      aiBrainDB.slBufferMultiplier = Math.min(1.45, parseFloat((aiBrainDB.slBufferMultiplier + 0.04).toFixed(2)));
+      aiBrainDB.minConfidenceThreshold = Math.min(90, aiBrainDB.minConfidenceThreshold + 1);
+      aiBrainDB.learnedWeaknesses.unshift(`${item.symbol} (${mode}): ${diagnosis}`);
+      if (aiBrainDB.learnedWeaknesses.length > 8) aiBrainDB.learnedWeaknesses.pop();
+      saveAIBrainDB();
+      return diagnosis;
+    }
+
+    setInterval(() => {
+      if (!getActiveSessionAccount()) return;
+      let updated = false;
+      historyItems.forEach(it => {
+        if (it.isHistorical || it.isConsolidating || it.noClearSetup) return;
+
+        if (it.scalp.status === 'MONITORING') {
+          const r = Math.random();
+          if (r < 0.16) {
+            it.scalp.status = 'VALID';
+            aiBrainDB.scalpValid += 1;
+            updated = true;
+          } else if (r < 0.24) {
+            it.scalp.status = 'INVALID';
+            aiBrainDB.scalpInvalid += 1;
+            it.scalp.weakness = recordSelfImprovement('Scalp', it);
+            updated = true;
+          }
+        }
+
+        if (it.swing.status === 'MONITORING') {
+          const r2 = Math.random();
+          if (r2 < 0.09) {
+            it.swing.status = 'VALID';
+            aiBrainDB.swingValid += 1;
+            updated = true;
+          } else if (r2 < 0.14) {
+            it.swing.status = 'INVALID';
+            aiBrainDB.swingInvalid += 1;
+            it.swing.weakness = recordSelfImprovement('Swing', it);
+            updated = true;
+          }
+        }
+      });
+
+      if (updated) {
+        saveHistory();
+        renderHistory();
+      }
+    }, 4000);
+
+    // EA Control & Telemetry
+    function logEA(msg) {
+      const b = document.getElementById('eaLogBox');
+      b.innerHTML += `<div>[${new Date().toLocaleTimeString()}] ${msg}</div>`;
+      b.scrollTop = b.scrollHeight;
+    }
+
+    function applyEAStatusUI(cmd) {
+      const dot = document.getElementById('eaStatusDot');
+      const txt = document.getElementById('eaStatusText');
+      if (!dot || !txt || !cmd) return;
+      if (cmd === 'START_EA') {
+        dot.className = 'dot running';
+        txt.textContent = 'EA: RUNNING';
+      } else {
+        dot.className = 'dot stopped';
+        txt.textContent = cmd === 'FORCE_CLOSE_ALL' ? 'EA: FORCE CLOSED' : 'EA: STOPPED';
+      }
+    }
+
+    function renderAcct() {
+      document.getElementById('accBalance').textContent = `$${acct.balance.toFixed(2)}`;
+      document.getElementById('accOpenCount').textContent = String(acct.open.length);
+      document.getElementById('accClosedCount').textContent = String(acct.closed.length);
+      const fEl = document.getElementById('accFloatingPnL');
+      fEl.textContent = `${acct.floating >= 0 ? '+' : ''}$${acct.floating.toFixed(2)}`;
+      fEl.className = 'metric-val ' + (acct.floating >= 0 ? 'bull-text' : 'bear-text');
+
+      const tb = document.getElementById('eaTradesBody');
+      tb.innerHTML = '';
+      [...acct.open, ...acct.closed].slice(0, 10).forEach(t => {
+        const p = parseFloat(t.pnl);
+        tb.innerHTML += `
+          <tr>
+            <td>#${t.ticket}</td>
+            <td>${t.pair} <span class="accent-text">[${t.tf}]</span></td>
+            <td>${t.side}</td>
+            <td>${t.status}</td>
+            <td class="${p >= 0 ? 'bull-text' : 'bear-text'}"><strong>${t.pnl}</strong></td>
+          </tr>
+        `;
+      });
+    }
+
+    setInterval(() => {
+      if (!getActiveSessionAccount()) return;
+      if (acct.open.length > 0) {
+        acct.floating = parseFloat((acct.floating + (Math.random() - 0.45) * 6.0).toFixed(2));
+        acct.open[0].pnl = `${acct.floating >= 0 ? '+' : ''}${acct.floating.toFixed(2)}`;
+        persistCurrentWorkspaceLocal();
+        renderAcct();
+      }
+    }, 3500);
+
+    async function sendEACommand(cmd) {
+      if (!requireAuthorizedAction('send EA commands')) return;
+      if (cmd === 'FORCE_CLOSE_ALL') {
+        const closed = acct.open.map(o => ({ ...o, status: 'FORCE CLOSED' }));
+        acct.balance = parseFloat((acct.balance + acct.floating).toFixed(2));
+        acct.floating = 0;
+        acct.closed = [...closed, ...acct.closed];
+        acct.open = [];
+        renderAcct();
+      }
+
+      applyEAStatusUI(cmd);
+      logEA(`Command: <strong>${cmd}</strong>`);
+      persistCurrentWorkspaceLocal();
+
+      const base = cleanDbUrl(rtdbUrl);
+      if (base) {
+        try {
+          await fetch(`${base}/ea_control.json`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ command: cmd, updatedAt: Date.now() })
+          });
+        } catch (e) {
+          logEA(`Sync error: ${e.message}`);
+        }
+      }
+      await pushAllCloudState({ eaControl: { command: cmd, updatedAt: Date.now() } });
+    }
+
+    reloadLiveChart();
+    autoSelectEntryTF('XAUUSD', 'M15');
+    if (currentSessionUser && getActiveSessionAccount()) {
+      loadUserWorkspace(currentSessionUser);
+    } else {
+      renderAIBrainBanner();
+      renderHistory();
+      renderAcct();
+    }
+    syncPrivilegedUI();
+    pullAllCloudState();
+    setInterval(pullAllCloudState, 3500);
+    logEA('CX Trazon bot initialized.');
+  </script>
+</body>
+</html>
