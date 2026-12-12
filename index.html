@@ -768,6 +768,12 @@
       overflow-wrap: anywhere;
     }
 
+    .profile-rtdb-footer {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
     .hidden-panel { display: none !important; }
   </style>
   <script src="https://s3.tradingview.com/tv.js"></script>
@@ -861,10 +867,10 @@
       </div>
 
       <div id="privDbConfigBox" class="field-group hidden-panel">
-        <label for="firebaseUrl">Realtime Database Endpoint</label>
+        <label for="firebaseUrl">App Realtime Database Endpoint (Admin Only)</label>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <input id="firebaseUrl" type="text" style="flex:1;min-width:220px;" />
-          <button class="action-btn secondary-accent" onclick="saveEmergencyDbAddress()">Save Endpoint</button>
+          <button class="action-btn secondary-accent" onclick="saveEmergencyDbAddress()">Save App DB</button>
         </div>
       </div>
     </div>
@@ -1154,7 +1160,7 @@
   <section id="page-account" class="page two-col">
     <div class="card">
       <div class="card-title">
-        <span>Account Sign-In & Credentials</span>
+        <span>Account Sign-In & Profile Settings</span>
         <span id="sessionAccessBadge" style="font-size:0.78rem;color:var(--warn);">Signed Out</span>
       </div>
 
@@ -1162,11 +1168,11 @@
         <div class="two-input-grid">
           <div class="field-group">
             <label for="loginUsername">Username</label>
-            <input id="loginUsername" type="text" autocomplete="username" placeholder="Enter username" />
+            <input id="loginUsername" type="text" autocomplete="username" placeholder="Enter username (default: trazon)" />
           </div>
           <div class="field-group">
             <label for="loginPassword">Password</label>
-            <input id="loginPassword" type="password" autocomplete="current-password" placeholder="Enter password" />
+            <input id="loginPassword" type="password" autocomplete="current-password" placeholder="Enter password (default: 3119)" />
           </div>
         </div>
         <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
@@ -1182,7 +1188,7 @@
         </div>
 
         <div class="card-title" style="margin-top:8px;">
-          <span>Update Username & Password (Once Every 7 Days)</span>
+          <span>Update Username & Password</span>
         </div>
         <div class="two-input-grid">
           <div class="field-group">
@@ -1195,8 +1201,25 @@
           </div>
         </div>
         <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
-          <button class="action-btn primary" onclick="updateOwnCredentials()">Save Changes</button>
+          <button class="action-btn primary" onclick="updateOwnCredentials()">Save Credentials</button>
           <button class="action-btn danger" onclick="signOutAccount()">Sign Out</button>
+        </div>
+
+        <div class="profile-rtdb-footer">
+          <div class="card-title" style="margin-bottom:6px;">
+            <span>Personal EA Realtime Database (MT5 ↔ Controller)</span>
+            <span style="font-size:0.72rem;color:var(--accent);">Independent EA DB</span>
+          </div>
+          <div style="font-size:0.76rem;color:var(--muted);margin-bottom:8px;">
+            Separate from the App Realtime Database. Connect your MT5 EA and this controller to your own EA Realtime Database URL.
+          </div>
+          <div class="field-group" style="margin-top:0;">
+            <label for="userEaRtdbInput">Your EA Realtime Database URL</label>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <input id="userEaRtdbInput" type="text" style="flex:1;min-width:220px;" placeholder="https://your-ea-db.firebaseio.com" />
+              <button class="action-btn secondary-accent" onclick="saveUserEaRtdbEndpoint()">Save EA DB</button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -1267,29 +1290,26 @@
   </section>
 
   <script>
-    const DEFAULT_DB_URL = 'https://cxbot-ccd72-default-rtdb.asia-southeast1.firebasedatabase.app'; //[cite: 5]
-    const ADMIN_USER = 'Trazon';
+    const DEFAULT_APP_DB_URL = 'https://cxbot-ccd72-default-rtdb.asia-southeast1.firebasedatabase.app'; //
+    const DEFAULT_EA_DB_URL = 'https://cxbot-ccd72-default-rtdb.asia-southeast1.firebasedatabase.app'; //
+    const ADMIN_USER = 'trazon';
     const ADMIN_PASS = '3119';
-    const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
     const MAJOR_PAIRS = ['EURUSD', 'GBPUSD', 'BTCUSD', 'ETHUSD', 'XAUUSD', 'USOIL'];
 
     const STORAGE_KEYS = {
-      dbUrl: 'cx_trazon_rtdb_url_v1',
-      accounts: 'cx_trazon_accounts_v1',
-      session: 'cx_trazon_session_v1',
-      lastSync: 'cx_trazon_last_sync_ts_v1'
+      appDbUrl: 'cx_trazon_app_rtdb_url_v2',
+      accounts: 'cx_trazon_accounts_v2',
+      session: 'cx_trazon_session_v2',
+      lastSync: 'cx_trazon_last_sync_ts_v2'
     };
 
-    let rtdbUrl = (() => {
-      const saved = (localStorage.getItem(STORAGE_KEYS.dbUrl) || '').trim();
-      return cleanDbUrl(saved || DEFAULT_DB_URL); //[cite: 5]
-    })();
-
-    function cleanDbUrl(raw) {
+    function cleanDbUrl(raw, fallback = DEFAULT_APP_DB_URL) {
       let u = String(raw || '').trim().replace(/\/+$/, '');
       if (u.endsWith('.json')) u = u.slice(0, -5);
-      return u || DEFAULT_DB_URL; //[cite: 5]
+      return u || fallback;
     }
+
+    let appRtdbUrl = cleanDbUrl(localStorage.getItem(STORAGE_KEYS.appDbUrl) || DEFAULT_APP_DB_URL, DEFAULT_APP_DB_URL);
 
     function computeExpiryFromCredit(unit, amount, baseMs = Date.now()) {
       if (unit === 'lifetime') return null;
@@ -1319,6 +1339,7 @@
         [ADMIN_USER]: {
           username: ADMIN_USER,
           password: ADMIN_PASS,
+          eaRtdbUrl: DEFAULT_EA_DB_URL,
           expiresAt: null,
           lastCredentialChangeAt: 0,
           updatedAt: Date.now()
@@ -1331,26 +1352,50 @@
       accountsMap[ADMIN_USER] = {
         username: ADMIN_USER,
         password: ADMIN_PASS,
+        eaRtdbUrl: DEFAULT_EA_DB_URL,
         expiresAt: null,
         lastCredentialChangeAt: 0,
         updatedAt: Date.now()
       };
+    } else {
+      accountsMap[ADMIN_USER].username = ADMIN_USER;
+      accountsMap[ADMIN_USER].password = ADMIN_PASS;
+      accountsMap[ADMIN_USER].expiresAt = null;
+      if (!accountsMap[ADMIN_USER].eaRtdbUrl) {
+        accountsMap[ADMIN_USER].eaRtdbUrl = DEFAULT_EA_DB_URL;
+      }
     }
 
     let currentSessionUser = localStorage.getItem(STORAGE_KEYS.session) || null;
     let editingUserKey = null;
     let lastCloudSyncAt = Number(localStorage.getItem(STORAGE_KEYS.lastSync) || 0);
+    let lastEaSyncAt = 0;
     let isApplyingRemoteSync = false;
 
     function isAdminLoggedIn() {
-      return Boolean(currentSessionUser && currentSessionUser === ADMIN_USER && isAccountActive(accountsMap[ADMIN_USER]));
+      return Boolean(currentSessionUser && currentSessionUser.toLowerCase() === ADMIN_USER);
     }
 
     function getActiveSessionAccount() {
       if (!currentSessionUser) return null;
+      if (currentSessionUser.toLowerCase() === ADMIN_USER) {
+        if (!accountsMap[ADMIN_USER]) {
+          accountsMap[ADMIN_USER] = defaultAccountsMap()[ADMIN_USER];
+        }
+        return accountsMap[ADMIN_USER];
+      }
       const rec = accountsMap[currentSessionUser];
       if (!rec || !isAccountActive(rec)) return null;
+      if (!rec.eaRtdbUrl) rec.eaRtdbUrl = DEFAULT_EA_DB_URL;
       return rec;
+    }
+
+    function getUserEaRtdbUrl() {
+      const active = getActiveSessionAccount();
+      if (active && active.eaRtdbUrl) {
+        return cleanDbUrl(active.eaRtdbUrl, DEFAULT_EA_DB_URL);
+      }
+      return DEFAULT_EA_DB_URL;
     }
 
     function setAccountFeedback(msg, isError = false) {
@@ -1373,14 +1418,33 @@
       localStorage.setItem(STORAGE_KEYS.accounts, JSON.stringify(accountsMap));
     }
 
-    function saveEmergencyDbAddress() {
+    async function saveEmergencyDbAddress() {
       if (!isAdminLoggedIn()) return;
       const inputVal = document.getElementById('firebaseUrl')?.value || '';
-      rtdbUrl = cleanDbUrl(inputVal);
-      localStorage.setItem(STORAGE_KEYS.dbUrl, rtdbUrl);
-      if (typeof logEA === 'function') logEA('Database endpoint updated.');
-      pushAllCloudState();
-      pullAllCloudState();
+      appRtdbUrl = cleanDbUrl(inputVal, DEFAULT_APP_DB_URL);
+      localStorage.setItem(STORAGE_KEYS.appDbUrl, appRtdbUrl);
+      if (typeof logEA === 'function') logEA('App Realtime Database updated.');
+      await pushAppState();
+      await pullAppState();
+    }
+
+    async function saveUserEaRtdbEndpoint() {
+      const active = getActiveSessionAccount();
+      if (!active) {
+        requireAuthorizedAction('update your EA Realtime Database');
+        return;
+      }
+      const rawUrl = document.getElementById('userEaRtdbInput')?.value || '';
+      const cleaned = cleanDbUrl(rawUrl, DEFAULT_EA_DB_URL);
+      active.eaRtdbUrl = cleaned;
+      active.updatedAt = Date.now();
+      accountsMap[active.username] = active;
+      saveAccountsLocal();
+      document.getElementById('userEaRtdbInput').value = cleaned;
+      setAccountFeedback(`Personal EA Realtime Database saved for ${active.username}.`);
+      if (typeof logEA === 'function') logEA(`EA DB endpoint set: ${cleaned}`);
+      await pushAppState();
+      await syncEaRealtimeState();
     }
 
     function syncPrivilegedUI() {
@@ -1391,7 +1455,7 @@
       const dbInput = document.getElementById('firebaseUrl');
       if (dbBox && dbInput) {
         dbBox.classList.toggle('hidden-panel', !admin);
-        if (admin) dbInput.value = rtdbUrl;
+        if (admin) dbInput.value = appRtdbUrl;
       }
 
       const loginPanel = document.getElementById('loginFormPanel');
@@ -1413,6 +1477,10 @@
         document.getElementById('activeExpiryDisplay').textContent = `Access: ${formatRemainingAccess(active.expiresAt)}`;
         document.getElementById('profileNewUsername').value = active.username;
         document.getElementById('profileNewPassword').value = active.password;
+        const eaDbInput = document.getElementById('userEaRtdbInput');
+        if (eaDbInput) {
+          eaDbInput.value = cleanDbUrl(active.eaRtdbUrl || DEFAULT_EA_DB_URL, DEFAULT_EA_DB_URL);
+        }
 
         lockedMsg?.classList.add('hidden-panel');
         if (admin) {
@@ -1426,11 +1494,7 @@
           stdSummary?.classList.remove('hidden-panel');
           if (dirBadge) dirBadge.textContent = formatRemainingAccess(active.expiresAt);
           document.getElementById('stdUserStatusText').textContent = 'Active';
-          const lastChg = Number(active.lastCredentialChangeAt || 0);
-          const remMs = SEVEN_DAYS_MS - (Date.now() - lastChg);
-          document.getElementById('stdUserCooldownText').textContent = remMs > 0
-            ? `Next profile edit available in ${Math.ceil(remMs / (1000 * 60 * 60))}h`
-            : 'Profile edit available now (1 change per 7 days)';
+          document.getElementById('stdUserCooldownText').textContent = 'Unlimited profile updates enabled';
         }
       } else {
         loginPanel?.classList.remove('hidden-panel');
@@ -1451,7 +1515,7 @@
       if (!tbody) return;
       tbody.innerHTML = '';
       Object.values(accountsMap).forEach(u => {
-        const isCoreAdmin = u.username === ADMIN_USER;
+        const isCoreAdmin = u.username.toLowerCase() === ADMIN_USER;
         const tr = document.createElement('tr');
         tr.innerHTML = `
           <td><strong>${escapeHtml(u.username)}</strong></td>
@@ -1514,6 +1578,7 @@
       accountsMap[uInput] = {
         username: uInput,
         password: pInput,
+        eaRtdbUrl: existing.eaRtdbUrl || DEFAULT_EA_DB_URL,
         expiresAt,
         lastCredentialChangeAt: existing.lastCredentialChangeAt || 0,
         updatedAt: Date.now()
@@ -1527,13 +1592,13 @@
       saveAccountsLocal();
       syncPrivilegedUI();
       setAccountFeedback(`Account "${uInput}" saved (${unit === 'lifetime' ? 'Lifetime' : `${amt} ${unit}`}).`);
-      await pushAllCloudState();
+      await pushAppState();
     }
 
     async function deleteManagedAccount(encodedUser) {
       if (!isAdminLoggedIn()) return;
       const uname = decodeURIComponent(encodedUser);
-      if (uname === ADMIN_USER) return;
+      if (uname.toLowerCase() === ADMIN_USER) return;
       delete accountsMap[uname];
       if (currentSessionUser === uname) {
         signOutAccount();
@@ -1541,17 +1606,20 @@
       saveAccountsLocal();
       syncPrivilegedUI();
       setAccountFeedback(`Deleted account "${uname}".`);
-      await pushAllCloudState();
+      await pushAppState();
     }
 
     async function signInAccount() {
       const uInput = document.getElementById('loginUsername').value.trim();
       const pInput = document.getElementById('loginPassword').value;
 
-      // Always pull latest account directory before verifying login if possible
-      await pullAllCloudState();
+      await pullAppState();
 
-      const rec = accountsMap[uInput];
+      const matchedKey = Object.keys(accountsMap).find(
+        k => k.toLowerCase() === uInput.toLowerCase()
+      );
+      const rec = matchedKey ? accountsMap[matchedKey] : null;
+
       if (!rec || rec.password !== pInput) {
         setAccountFeedback('Invalid username or password.', true);
         return;
@@ -1568,7 +1636,7 @@
       loadUserWorkspace(currentSessionUser);
       syncPrivilegedUI();
       setAccountFeedback(`Signed in as ${currentSessionUser}.`);
-      await pullAllCloudState();
+      await syncEaRealtimeState();
     }
 
     function signOutAccount() {
@@ -1599,17 +1667,10 @@
         return;
       }
 
-      if (active.username !== ADMIN_USER) {
-        const lastChg = Number(active.lastCredentialChangeAt || 0);
-        const elapsed = Date.now() - lastChg;
-        if (lastChg > 0 && elapsed < SEVEN_DAYS_MS) {
-          const daysLeft = ((SEVEN_DAYS_MS - elapsed) / (1000 * 60 * 60 * 24)).toFixed(1);
-          setAccountFeedback(`You can only update your details once every 7 days (${daysLeft} days remaining).`, true);
-          return;
-        }
-      }
-
-      if (newUser !== active.username && accountsMap[newUser]) {
+      const duplicateKey = Object.keys(accountsMap).find(
+        k => k !== active.username && k.toLowerCase() === newUser.toLowerCase()
+      );
+      if (duplicateKey) {
         setAccountFeedback('That username is already taken.', true);
         return;
       }
@@ -1633,11 +1694,10 @@
 
       saveAccountsLocal();
       syncPrivilegedUI();
-      setAccountFeedback('Credentials updated and synced.');
-      await pushAllCloudState();
+      setAccountFeedback('Credentials updated without limits and synced.');
+      await pushAppState();
     }
 
-    // Per-user workspaces so every user's history, AI DB, and EA telemetry persist across devices
     function defaultWorkspace() {
       return {
         aiBrainDB: {
@@ -1661,7 +1721,7 @@
       };
     }
 
-    let userWorkspaces = JSON.parse(localStorage.getItem('cx_trazon_workspaces_v1') || '{}');
+    let userWorkspaces = JSON.parse(localStorage.getItem('cx_trazon_workspaces_v2') || '{}');
     let aiBrainDB = defaultWorkspace().aiBrainDB;
     let historyItems = [];
     let expandedHistoryId = null;
@@ -1671,7 +1731,7 @@
       if (userWorkspaces[oldKey]) {
         userWorkspaces[newKey] = userWorkspaces[oldKey];
         delete userWorkspaces[oldKey];
-        localStorage.setItem('cx_trazon_workspaces_v1', JSON.stringify(userWorkspaces));
+        localStorage.setItem('cx_trazon_workspaces_v2', JSON.stringify(userWorkspaces));
       }
     }
 
@@ -1691,8 +1751,8 @@
     }
 
     function persistCurrentWorkspaceLocal() {
-      if (!currentSessionUser) return;
-      userWorkspaces[currentSessionUser] = {
+      const key = currentSessionUser || 'guest_preview';
+      userWorkspaces[key] = {
         aiBrainDB,
         historyItems,
         acct,
@@ -1702,13 +1762,13 @@
         },
         updatedAt: Date.now()
       };
-      localStorage.setItem('cx_trazon_workspaces_v1', JSON.stringify(userWorkspaces));
+      localStorage.setItem('cx_trazon_workspaces_v2', JSON.stringify(userWorkspaces));
     }
 
-    async function pushAllCloudState(extra = {}) {
+    // App RTDB is only pushed/pulled for platform accounts & admin configuration
+    async function pushAppState() {
       if (isApplyingRemoteSync) return;
-      persistCurrentWorkspaceLocal();
-      const base = cleanDbUrl(rtdbUrl);
+      const base = cleanDbUrl(appRtdbUrl, DEFAULT_APP_DB_URL);
       if (!base) return;
       const now = Date.now();
       lastCloudSyncAt = now;
@@ -1716,13 +1776,11 @@
 
       const payload = {
         updatedAt: now,
-        accounts: accountsMap,
-        workspaces: userWorkspaces,
-        ...extra
+        accounts: accountsMap
       };
 
       try {
-        await fetch(`${base}/trazonbot_platform.json`, {
+        await fetch(`${base}/trazonbot_app.json`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
@@ -1730,11 +1788,11 @@
       } catch (_) {}
     }
 
-    async function pullAllCloudState() {
-      const base = cleanDbUrl(rtdbUrl);
+    async function pullAppState() {
+      const base = cleanDbUrl(appRtdbUrl, DEFAULT_APP_DB_URL);
       if (!base) return;
       try {
-        const res = await fetch(`${base}/trazonbot_platform.json`, { cache: 'no-store' });
+        const res = await fetch(`${base}/trazonbot_app.json`, { cache: 'no-store' });
         if (!res.ok) return;
         const remote = await res.json();
         if (!remote || typeof remote !== 'object') return;
@@ -1748,17 +1806,10 @@
 
         if (remote.accounts && typeof remote.accounts === 'object') {
           accountsMap = { ...defaultAccountsMap(), ...remote.accounts };
+          accountsMap[ADMIN_USER].username = ADMIN_USER;
+          accountsMap[ADMIN_USER].password = ADMIN_PASS;
+          accountsMap[ADMIN_USER].expiresAt = null;
           saveAccountsLocal();
-        }
-        if (remote.workspaces && typeof remote.workspaces === 'object') {
-          userWorkspaces = { ...userWorkspaces, ...remote.workspaces };
-          localStorage.setItem('cx_trazon_workspaces_v1', JSON.stringify(userWorkspaces));
-          if (currentSessionUser && userWorkspaces[currentSessionUser]) {
-            loadUserWorkspace(currentSessionUser);
-          }
-        }
-        if (remote.eaControl?.command) {
-          applyEAStatusUI(remote.eaControl.command);
         }
         syncPrivilegedUI();
       } catch (_) {
@@ -1767,10 +1818,63 @@
       }
     }
 
+    // Separate per-user EA RTDB sync so each user's MT5 EA and controller stay independent
+    async function syncEaRealtimeState(commandToPush = null) {
+      const active = getActiveSessionAccount();
+      if (!active) return;
+      const eaDb = getUserEaRtdbUrl();
+      if (!eaDb) return;
+
+      const userKey = encodeURIComponent(active.username);
+      const userNodePath = `${eaDb}/trazonbot_users/${userKey}`;
+
+      try {
+        if (commandToPush) {
+          await fetch(`${userNodePath}/ea_control.json`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ command: commandToPush, updatedAt: Date.now() })
+          });
+        }
+
+        const res = await fetch(`${userNodePath}.json`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const nodeData = await res.json();
+        if (!nodeData || typeof nodeData !== 'object') return;
+
+        const tel = nodeData.telemetry;
+        if (tel && typeof tel === 'object') {
+          const telTs = Number(tel.updatedAt || 0);
+          if (telTs > lastEaSyncAt) {
+            lastEaSyncAt = telTs;
+            if (typeof tel.balance === 'number') acct.balance = tel.balance;
+            if (typeof tel.floating === 'number') acct.floating = tel.floating;
+            if (typeof tel.openCount === 'number') {
+              while (acct.open.length < tel.openCount) {
+                acct.open.push({ ticket: String(90000 + acct.open.length + 1), pair: tel.symbol || 'XAUUSD', tf: tel.tf || 'M15', side: 'BUY', status: 'OPEN', pnl: '+0.00' });
+              }
+              if (acct.open.length > tel.openCount) acct.open = acct.open.slice(0, tel.openCount);
+              if (acct.open.length > 0) acct.open[0].pnl = `${acct.floating >= 0 ? '+' : ''}${acct.floating.toFixed(2)}`;
+            }
+            if (typeof tel.closedCount === 'number') {
+              while (acct.closed.length < tel.closedCount) {
+                acct.closed.push({ ticket: String(89000 + acct.closed.length + 1), pair: tel.symbol || 'XAUUSD', tf: tel.tf || 'M15', side: 'SELL', status: 'CLOSED', pnl: '+0.00' });
+              }
+            }
+            if (tel.statusText) {
+              document.getElementById('eaStatusText').textContent = tel.statusText;
+              document.getElementById('eaStatusDot').className = tel.dotClass || 'dot';
+            }
+            persistCurrentWorkspaceLocal();
+            renderAcct();
+          }
+        }
+      } catch (_) {}
+    }
+
     function saveAIBrainDB() {
       persistCurrentWorkspaceLocal();
       renderAIBrainBanner();
-      pushAllCloudState();
     }
 
     function renderAIBrainBanner() {
@@ -2287,7 +2391,6 @@
       );
     }
 
-    // Capture, App/Window Screen Share, Drag-to-Crop & Upload
     const capCanvas = document.getElementById('capCanvas');
     const capCtx = capCanvas.getContext('2d');
     let capBaseImg = null;
@@ -2298,7 +2401,7 @@
       dragging: false,
       startX: 0,
       startY: 0,
-      rect: null // normalized { x, y, w, h } in [0..1]
+      rect: null
     };
 
     function renderBaseWithCropPreview() {
@@ -2511,7 +2614,6 @@
         capCanvas.style.display = 'block';
         document.getElementById('capPlaceholder').style.display = 'none';
       } else {
-        // Ensure clean un-cropped-overlay base before inspecting pixels
         cropState.rect = null;
         renderBaseWithCropPreview();
       }
@@ -2691,10 +2793,8 @@
       link.click();
     }
 
-    // History with Independent Scalp & Swing Validity Monitoring + AI Self-Improvement
     function saveHistory() {
       persistCurrentWorkspaceLocal();
-      pushAllCloudState();
     }
 
     function addHistoryItem(item) {
@@ -2857,7 +2957,6 @@
       }
     }, 4000);
 
-    // EA Control & Telemetry
     function logEA(msg) {
       const b = document.getElementById('eaLogBox');
       b.innerHTML += `<div>[${new Date().toLocaleTimeString()}] ${msg}</div>`;
@@ -2925,20 +3024,7 @@
       applyEAStatusUI(cmd);
       logEA(`Command: <strong>${cmd}</strong>`);
       persistCurrentWorkspaceLocal();
-
-      const base = cleanDbUrl(rtdbUrl);
-      if (base) {
-        try {
-          await fetch(`${base}/ea_control.json`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ command: cmd, updatedAt: Date.now() })
-          });
-        } catch (e) {
-          logEA(`Sync error: ${e.message}`);
-        }
-      }
-      await pushAllCloudState({ eaControl: { command: cmd, updatedAt: Date.now() } });
+      await syncEaRealtimeState(cmd);
     }
 
     reloadLiveChart();
@@ -2951,8 +3037,12 @@
       renderAcct();
     }
     syncPrivilegedUI();
-    pullAllCloudState();
-    setInterval(pullAllCloudState, 3500);
+    pullAppState();
+    syncEaRealtimeState();
+    setInterval(() => {
+      pullAppState();
+      syncEaRealtimeState();
+    }, 3500);
     logEA('CX Trazon bot initialized.');
   </script>
 </body>
