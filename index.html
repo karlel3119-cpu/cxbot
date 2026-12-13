@@ -728,6 +728,34 @@
       font-size: 0.9rem;
     }
 
+    .profit-target-box {
+      margin-top: 14px;
+      padding: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .profit-target-box.hit {
+      border-color: rgba(255, 176, 32, 0.65);
+      background: rgba(255, 176, 32, 0.08);
+    }
+
+    .profit-target-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+
+    .profit-target-status {
+      font-size: 0.77rem;
+      color: var(--muted);
+      margin-top: 8px;
+      line-height: 1.4;
+    }
+
     .trades-table-wrap {
       margin-top: 12px;
       max-height: 220px;
@@ -859,11 +887,27 @@
       </div>
 
       <div class="ea-actions">
-        <button class="action-btn primary" onclick="sendEACommand('START_EA')">START EA</button>
+        <button id="btnStartEA" class="action-btn primary" onclick="sendEACommand('START_EA')">START EA</button>
         <button class="action-btn danger" onclick="sendEACommand('STOP_EA')">STOP EA</button>
         <button class="action-btn force-close span-2" onclick="sendEACommand('FORCE_CLOSE_ALL')">
           FORCE CLOSE ALL TRADES
         </button>
+      </div>
+
+      <div id="profitTargetBox" class="profit-target-box">
+        <div class="card-title" style="margin-bottom:4px;">
+          <span>Profit Target Guard ($)</span>
+          <span id="profitTargetBadge" class="tag tag-nosetup">OFF</span>
+        </div>
+        <div style="font-size:0.76rem;color:var(--muted);">
+          When profit reaches this target, the bot automatically stops trading until you reset or change the target.
+        </div>
+        <div class="profit-target-row">
+          <input id="profitTargetInput" type="number" step="0.01" min="0" placeholder="e.g. 50.00 (0 = disabled)" style="flex:1;min-width:140px;" />
+          <button class="action-btn secondary-accent" onclick="saveProfitTarget()">Set / Update</button>
+          <button class="action-btn" onclick="resetProfitTarget()">Reset Target</button>
+        </div>
+        <div id="profitTargetStatus" class="profit-target-status">No profit target set for this user.</div>
       </div>
 
       <div id="privDbConfigBox" class="field-group hidden-panel">
@@ -1672,6 +1716,8 @@
       editingUserKey = null;
       eaConnectedLive = false;
       localStorage.removeItem(STORAGE_KEYS.session);
+      profitTargetState = defaultProfitTargetState();
+      syncProfitTargetUI();
       syncPrivilegedUI();
       renderAcct();
       setAccountFeedback('Signed out.');
@@ -1743,6 +1789,15 @@
       };
     }
 
+    function defaultProfitTargetState() {
+      return {
+        targetAmount: null,
+        hit: false,
+        hitAt: null,
+        baselineBalance: null
+      };
+    }
+
     function defaultWorkspace() {
       return {
         aiBrainDB: {
@@ -1757,6 +1812,7 @@
         },
         historyItems: [],
         acct: emptyLiveAccountState(),
+        profitTarget: defaultProfitTargetState(),
         eaStatus: { dotClass: 'dot', text: 'EA: UNLINKED' }
       };
     }
@@ -1766,6 +1822,7 @@
     let historyItems = [];
     let expandedHistoryId = null;
     let acct = emptyLiveAccountState();
+    let profitTargetState = defaultProfitTargetState();
 
     function migrateUserDataKey(oldKey, newKey) {
       if (userWorkspaces[oldKey]) {
@@ -1781,6 +1838,10 @@
       historyItems = Array.isArray(ws.historyItems) ? ws.historyItems : [];
       expandedHistoryId = historyItems[0]?.id || null;
       acct = ws.acct || emptyLiveAccountState();
+      profitTargetState = {
+        ...defaultProfitTargetState(),
+        ...(ws.profitTarget || {})
+      };
       const eaDb = getUserEaRtdbUrl();
       if (eaDb && ws.eaStatus?.text) {
         document.getElementById('eaStatusDot').className = ws.eaStatus.dotClass || 'dot';
@@ -1789,6 +1850,7 @@
         document.getElementById('eaStatusDot').className = 'dot';
         document.getElementById('eaStatusText').textContent = eaDb ? 'EA: WAITING' : 'EA: UNLINKED';
       }
+      syncProfitTargetUI();
       renderAIBrainBanner();
       renderHistory();
       renderAcct();
@@ -1800,6 +1862,7 @@
         aiBrainDB,
         historyItems,
         acct,
+        profitTarget: profitTargetState,
         eaStatus: {
           dotClass: document.getElementById('eaStatusDot')?.className || 'dot',
           text: document.getElementById('eaStatusText')?.textContent || 'EA: UNLINKED'
@@ -1807,6 +1870,161 @@
         updatedAt: Date.now()
       };
       localStorage.setItem('cx_trazon_workspaces_v3', JSON.stringify(userWorkspaces));
+    }
+
+    function getCurrentProfitMetric() {
+      const closedList = Array.isArray(acct.closed) ? acct.closed : [];
+      const closedSum = closedList.reduce((acc, t) => {
+        const val = parseFloat(t?.pnl);
+        return acc + (Number.isNaN(val) ? 0 : val);
+      }, 0);
+      const hasClosed = closedList.some(t => !Number.isNaN(parseFloat(t?.pnl)));
+      const hasFloating = typeof acct.floating === 'number' && !Number.isNaN(acct.floating);
+
+      if (hasClosed || hasFloating) {
+        return (hasClosed ? closedSum : 0) + (hasFloating ? acct.floating : 0);
+      }
+      if (typeof acct.balance === 'number' && typeof profitTargetState.baselineBalance === 'number') {
+        return acct.balance - profitTargetState.baselineBalance;
+      }
+      return null;
+    }
+
+    function syncProfitTargetUI() {
+      const box = document.getElementById('profitTargetBox');
+      const badge = document.getElementById('profitTargetBadge');
+      const input = document.getElementById('profitTargetInput');
+      const statusEl = document.getElementById('profitTargetStatus');
+      const startBtn = document.getElementById('btnStartEA');
+      if (!box || !badge || !input || !statusEl) return;
+
+      const target = typeof profitTargetState.targetAmount === 'number' && profitTargetState.targetAmount > 0
+        ? profitTargetState.targetAmount
+        : null;
+
+      if (document.activeElement !== input) {
+        input.value = target !== null ? String(target) : '';
+      }
+
+      box.classList.toggle('hit', Boolean(target !== null && profitTargetState.hit));
+
+      if (target === null) {
+        badge.className = 'tag tag-nosetup';
+        badge.textContent = 'OFF';
+        statusEl.textContent = 'No profit target active. Enter a dollar target above to auto-stop the bot on profit.';
+        if (startBtn) startBtn.disabled = false;
+        return;
+      }
+
+      if (profitTargetState.hit) {
+        badge.className = 'tag tag-invalid';
+        badge.textContent = 'HIT — STOPPED';
+        const hitTime = profitTargetState.hitAt ? new Date(profitTargetState.hitAt).toLocaleTimeString() : '';
+        statusEl.innerHTML = `Profit target of <strong>$${target.toFixed(2)}</strong> reached${hitTime ? ` at ${hitTime}` : ''}. Bot is stopped until you <strong>Reset Target</strong> or enter a new target.`;
+        if (startBtn) startBtn.disabled = true;
+      } else {
+        badge.className = 'tag tag-monitoring';
+        badge.textContent = `TARGET $${target.toFixed(2)}`;
+        const curProfit = getCurrentProfitMetric();
+        const curText = typeof curProfit === 'number'
+          ? `Current tracked profit: <strong>${curProfit >= 0 ? '+' : ''}$${curProfit.toFixed(2)}</strong> / $${target.toFixed(2)}`
+          : 'Waiting for live MT5 profit data to compare against target.';
+        statusEl.innerHTML = `${curText}`;
+        if (startBtn) startBtn.disabled = false;
+      }
+    }
+
+    async function pushProfitTargetToEaDb() {
+      const active = getActiveSessionAccount();
+      const eaDb = getUserEaRtdbUrl();
+      if (!active || !eaDb) return;
+      const userKey = encodeURIComponent(active.username);
+      try {
+        await fetch(`${eaDb}/trazonbot_users/${userKey}/profit_target.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            targetAmount: profitTargetState.targetAmount,
+            hit: profitTargetState.hit,
+            hitAt: profitTargetState.hitAt,
+            updatedAt: Date.now()
+          })
+        });
+      } catch (_) {}
+    }
+
+    async function saveProfitTarget() {
+      if (!requireAuthorizedAction('set a profit target')) return;
+      const raw = document.getElementById('profitTargetInput')?.value;
+      const parsed = parseFloat(raw);
+      if (Number.isNaN(parsed) || parsed <= 0) {
+        profitTargetState = defaultProfitTargetState();
+        persistCurrentWorkspaceLocal();
+        syncProfitTargetUI();
+        logEA('Profit target cleared (disabled).');
+        await pushProfitTargetToEaDb();
+        return;
+      }
+
+      profitTargetState = {
+        targetAmount: Number(parsed.toFixed(2)),
+        hit: false,
+        hitAt: null,
+        baselineBalance: typeof acct.balance === 'number' ? acct.balance : null
+      };
+
+      persistCurrentWorkspaceLocal();
+      syncProfitTargetUI();
+      logEA(`Profit target set to <strong>$${profitTargetState.targetAmount.toFixed(2)}</strong>.`);
+      await pushProfitTargetToEaDb();
+      evaluateProfitTargetAutoStop();
+    }
+
+    async function resetProfitTarget() {
+      if (!requireAuthorizedAction('reset the profit target')) return;
+      if (typeof profitTargetState.targetAmount !== 'number' || profitTargetState.targetAmount <= 0) {
+        syncProfitTargetUI();
+        return;
+      }
+      profitTargetState.hit = false;
+      profitTargetState.hitAt = null;
+      if (typeof acct.balance === 'number') {
+        profitTargetState.baselineBalance = acct.balance;
+      }
+      persistCurrentWorkspaceLocal();
+      syncProfitTargetUI();
+      logEA(`Profit target <strong>$${profitTargetState.targetAmount.toFixed(2)}</strong> reset; bot unlocked.`);
+      await pushProfitTargetToEaDb();
+    }
+
+    function evaluateProfitTargetAutoStop() {
+      const target = typeof profitTargetState.targetAmount === 'number' && profitTargetState.targetAmount > 0
+        ? profitTargetState.targetAmount
+        : null;
+      if (target === null) {
+        syncProfitTargetUI();
+        return;
+      }
+
+      const curProfit = getCurrentProfitMetric();
+      if (typeof curProfit === 'number' && curProfit >= target && !profitTargetState.hit) {
+        profitTargetState.hit = true;
+        profitTargetState.hitAt = Date.now();
+        persistCurrentWorkspaceLocal();
+        syncProfitTargetUI();
+
+        document.getElementById('eaStatusDot').className = 'dot stopped';
+        document.getElementById('eaStatusText').textContent = 'EA: PROFIT TARGET HIT';
+        logEA(`<strong>PROFIT TARGET HIT ($${curProfit.toFixed(2)} >= $${target.toFixed(2)})</strong> — bot stopped until reset or changed.`);
+        persistCurrentWorkspaceLocal();
+
+        if (getActiveSessionAccount() && getUserEaRtdbUrl()) {
+          pushProfitTargetToEaDb();
+          syncEaRealtimeState('STOP_EA');
+        }
+      } else {
+        syncProfitTargetUI();
+      }
     }
 
     async function pushAppState() {
@@ -1917,12 +2135,13 @@
             acct.open = Array.isArray(tel.openTrades) ? tel.openTrades : [];
             acct.closed = Array.isArray(tel.closedTrades) ? tel.closedTrades : [];
 
-            if (tel.statusText) {
+            if (tel.statusText && !profitTargetState.hit) {
               document.getElementById('eaStatusText').textContent = tel.statusText;
               document.getElementById('eaStatusDot').className = tel.dotClass || 'dot running';
             }
             persistCurrentWorkspaceLocal();
             renderAcct();
+            evaluateProfitTargetAutoStop();
           }
         } else {
           eaConnectedLive = false;
@@ -3067,6 +3286,7 @@
         if (tb) {
           tb.innerHTML = `<tr><td colspan="5" style="color:var(--muted);text-align:center;">${hasEaDb ? 'Waiting for live MT5 telemetry...' : 'Save your EA Realtime Database URL under Account to receive live MT5 results.'}</td></tr>`;
         }
+        syncProfitTargetUI();
         return;
       }
 
@@ -3100,6 +3320,7 @@
       tb.innerHTML = '';
       if (!rows.length) {
         tb.innerHTML = '<tr><td colspan="5" style="color:var(--muted);text-align:center;">No live trades reported by MT5 yet.</td></tr>';
+        syncProfitTargetUI();
         return;
       }
 
@@ -3118,10 +3339,17 @@
           </tr>
         `;
       });
+
+      syncProfitTargetUI();
     }
 
     async function sendEACommand(cmd) {
       if (!requireAuthorizedAction('send EA commands')) return;
+      if (cmd === 'START_EA' && profitTargetState.hit) {
+        logEA('Blocked <strong>START_EA</strong>: profit target hit. Reset or change the profit target first.');
+        syncProfitTargetUI();
+        return;
+      }
       if (!getUserEaRtdbUrl()) {
         setAccountFeedback('No EA Realtime Database URL is saved yet. Add one under Account first.', true);
         logEA(`Blocked <strong>${cmd}</strong>: no EA Realtime Database saved.`);
@@ -3139,6 +3367,7 @@
     if (currentSessionUser && getActiveSessionAccount()) {
       loadUserWorkspace(currentSessionUser);
     } else {
+      syncProfitTargetUI();
       renderAIBrainBanner();
       renderHistory();
       renderAcct();
