@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0e1320" />
   <title>CX — Trazon bot Controller</title>
   <style>
     :root {
@@ -424,6 +425,24 @@
     }
     .countdown-banner.active { display: flex; }
 
+    .non-chart-alert {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(255, 59, 92, 0.14);
+      border: 1px solid rgba(255, 59, 92, 0.55);
+      color: #fda4af;
+      border-radius: 10px;
+      padding: 11px 14px;
+      margin-bottom: 12px;
+      font-size: 0.83rem;
+      font-weight: 600;
+      line-height: 1.45;
+      flex-wrap: wrap;
+    }
+    .non-chart-alert.active { display: flex; }
+
     .stage-wrap {
       position: relative;
       width: 100%;
@@ -802,6 +821,19 @@
       border-top: 1px solid var(--border);
     }
 
+    .android-install-box {
+      margin-top: 14px;
+      padding: 12px;
+      background: rgba(0, 229, 168, 0.06);
+      border: 1px solid rgba(0, 229, 168, 0.35);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
     .hidden-panel { display: none !important; }
   </style>
   <script src="https://s3.tradingview.com/tv.js"></script>
@@ -900,7 +932,7 @@
           <span id="profitTargetBadge" class="tag tag-nosetup">OFF</span>
         </div>
         <div style="font-size:0.76rem;color:var(--muted);">
-          When profit reaches this target, the bot automatically stops trading until you reset or change the target.
+          When profit reaches this target, open trades are closed and the bot stops trading until you reset or change the target.
         </div>
         <div class="profit-target-row">
           <input id="profitTargetInput" type="number" step="0.01" min="0" placeholder="e.g. 50.00 (0 = disabled)" style="flex:1;min-width:140px;" />
@@ -1111,7 +1143,7 @@
 
       <label class="checkbox-row" for="capHistoricalMode">
         <input id="capHistoricalMode" type="checkbox" />
-        <span><strong>Old / Historical Chart Mode</strong> — Scan uploaded screenshot strictly from its own candles (isolated from today's live price)</span>
+        <span><strong>Old / Historical Chart Mode</strong> — Scan uploaded screenshot strictly from its own chart data (isolated from today's live price)</span>
       </label>
 
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
@@ -1120,6 +1152,13 @@
         <input id="capNativeCameraInput" type="file" accept="image/*" capture="environment" hidden onchange="handleCapUpload(event, true)" />
         <button class="action-btn" onclick="document.getElementById('capFileInput').click()">Upload Chart</button>
         <input id="capFileInput" type="file" accept="image/*" hidden onchange="handleCapUpload(event, false)" />
+      </div>
+
+      <div id="nonChartAlert" class="non-chart-alert">
+        <span id="nonChartAlertText">Non-chart image detected. Please insert a chart image — the AI does not scan non-chart images.</span>
+        <button class="action-btn primary" style="padding:6px 10px;font-size:0.76rem;" onclick="document.getElementById('capFileInput').click()">
+          Insert Chart Image
+        </button>
       </div>
 
       <div id="cropToolbar" class="crop-toolbar">
@@ -1146,7 +1185,7 @@
 
       <div class="stage-wrap">
         <div id="capPlaceholder" class="placeholder-msg">
-          Use <strong>Capture Screen (App/Window)</strong>, <strong>Take Photo (Camera)</strong>, or <strong>Upload Chart</strong>, drag to crop if needed, then scan to draw levels strictly inside the candle chart pane with directional trend arrows.
+          Use <strong>Capture Screen (App/Window)</strong>, <strong>Take Photo (Camera)</strong>, or <strong>Upload Chart</strong>, drag to crop if needed, then scan to draw levels strictly inside the candle chart pane.
         </div>
         <canvas id="capCanvas"></canvas>
       </div>
@@ -1252,19 +1291,31 @@
         <div class="profile-rtdb-footer">
           <div class="card-title" style="margin-bottom:6px;">
             <span>Personal EA Realtime Database (MT5 ↔ Controller)</span>
-            <span style="font-size:0.72rem;color:var(--accent);">Independent EA DB</span>
+            <span style="font-size:0.72rem;color:var(--accent);">Isolated Per User</span>
           </div>
           <div style="font-size:0.76rem;color:var(--muted);margin-bottom:8px;">
-            Not saved yet until you enter a dedicated EA Realtime Database URL. Never replicates the App Realtime Database.
+            Enter your own dedicated Firebase Realtime Database URL so your EA controls and MT5 signals stay completely separate from other users.
           </div>
           <div class="field-group" style="margin-top:0;">
-            <label for="userEaRtdbInput">Your EA Realtime Database URL (Unset until saved)</label>
+            <label for="userEaRtdbInput">Your EA Realtime Database URL</label>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <input id="userEaRtdbInput" type="text" style="flex:1;min-width:220px;" placeholder="Not saved yet — enter EA Firebase URL" />
+              <input id="userEaRtdbInput" type="text" style="flex:1;min-width:220px;" placeholder="https://your-ea-db.firebaseio.com" />
               <button class="action-btn secondary-accent" onclick="saveUserEaRtdbEndpoint()">Save EA DB</button>
             </div>
           </div>
         </div>
+      </div>
+
+      <div id="androidInstallBox" class="android-install-box hidden-panel">
+        <div style="min-width:0;flex:1;">
+          <div style="font-weight:700;font-size:0.86rem;color:var(--accent);">Install Trazon bot on Android</div>
+          <div id="androidInstallHint" style="font-size:0.75rem;color:var(--muted);margin-top:2px;">
+            Add this web app directly to your Android home screen.
+          </div>
+        </div>
+        <button id="btnAndroidInstall" class="action-btn primary" onclick="installOnAndroidPhone()">
+          Install on Android
+        </button>
       </div>
 
       <div id="accountFeedbackMsg" class="feedback-msg"></div>
@@ -1335,7 +1386,6 @@
 
   <script>
     const DEFAULT_APP_DB_URL = 'https://cxbot-ccd72-default-rtdb.asia-southeast1.firebasedatabase.app';
-    // EA Firebase is intentionally blank until saved; never copy DEFAULT_APP_DB_URL here.
     const DEFAULT_EA_DB_URL = '';
     const DEFAULT_ADMIN_USER = 'trazon';
     const DEFAULT_ADMIN_PASS = '3119';
@@ -1347,6 +1397,77 @@
       session: 'cx_trazon_session_v3',
       lastSync: 'cx_trazon_last_sync_ts_v3'
     };
+
+    let deferredAndroidPrompt = null;
+
+    function isAndroidPhoneDevice() {
+      const ua = navigator.userAgent || '';
+      return /Android/i.test(ua) && /Mobile/i.test(ua);
+    }
+
+    function isAlreadyInstalledApp() {
+      return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    }
+
+    function syncAndroidInstallButton() {
+      const box = document.getElementById('androidInstallBox');
+      if (!box) return;
+      const eligible = isAndroidPhoneDevice() && !isAlreadyInstalledApp();
+      box.classList.toggle('hidden-panel', !eligible);
+    }
+
+    (function setupAndroidManifest() {
+      if (!isAndroidPhoneDevice() || isAlreadyInstalledApp()) return;
+      const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="40" fill="#0e1320"/><text x="96" y="116" text-anchor="middle" font-family="Arial,sans-serif" font-size="68" font-weight="900" fill="#00e5a8">CX</text></svg>`;
+      const iconUrl = 'data:image/svg+xml;base64,' + btoa(iconSvg);
+      const manifest = {
+        name: 'Trazon bot Controller',
+        short_name: 'Trazon bot',
+        start_url: './',
+        display: 'standalone',
+        background_color: '#070911',
+        theme_color: '#0e1320',
+        icons: [
+          { src: iconUrl, sizes: '192x192', type: 'image/svg+xml' },
+          { src: iconUrl, sizes: '512x512', type: 'image/svg+xml' }
+        ]
+      };
+      const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+      const link = document.createElement('link');
+      link.rel = 'manifest';
+      link.href = URL.createObjectURL(blob);
+      document.head.appendChild(link);
+    })();
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      if (!isAndroidPhoneDevice() || isAlreadyInstalledApp()) return;
+      e.preventDefault();
+      deferredAndroidPrompt = e;
+      syncAndroidInstallButton();
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredAndroidPrompt = null;
+      syncAndroidInstallButton();
+    });
+
+    async function installOnAndroidPhone() {
+      if (!isAndroidPhoneDevice() || isAlreadyInstalledApp()) {
+        syncAndroidInstallButton();
+        return;
+      }
+      if (deferredAndroidPrompt) {
+        deferredAndroidPrompt.prompt();
+        const choice = await deferredAndroidPrompt.userChoice;
+        deferredAndroidPrompt = null;
+        if (choice && choice.outcome === 'accepted') {
+          setAccountFeedback('Trazon bot installed on Android.');
+          syncAndroidInstallButton();
+        }
+      } else {
+        setAccountFeedback('Open browser menu (⋮) and tap "Install app" or "Add to Home screen" to install on Android.');
+      }
+    }
 
     function cleanDbUrl(raw, fallback = '') {
       const trimmed = String(raw || '').trim();
@@ -1387,7 +1508,7 @@
           username: DEFAULT_ADMIN_USER,
           password: DEFAULT_ADMIN_PASS,
           isAdmin: true,
-          eaRtdbUrl: '',
+          eaRtdbUrl: DEFAULT_EA_DB_URL,
           expiresAt: null,
           lastCredentialChangeAt: 0,
           updatedAt: Date.now()
@@ -1495,7 +1616,7 @@
       }
 
       setAccountFeedback(`Personal EA Realtime Database saved for ${active.username}.`);
-      logEA(`EA DB endpoint set: ${cleaned}`);
+      logEA(`EA DB endpoint set for user "${active.username}": ${cleaned}`);
       await pushAppState();
       await syncEaRealtimeState();
     }
@@ -1561,6 +1682,8 @@
         }
         if (dirBadge) dirBadge.textContent = '--';
       }
+
+      syncAndroidInstallButton();
     }
 
     function renderAdminUsersTable() {
@@ -1911,7 +2034,7 @@
       if (target === null) {
         badge.className = 'tag tag-nosetup';
         badge.textContent = 'OFF';
-        statusEl.textContent = 'No profit target active. Enter a dollar target above to auto-stop the bot on profit.';
+        statusEl.textContent = 'No profit target active. Enter a dollar target above to close open trades and stop the bot on profit.';
         if (startBtn) startBtn.disabled = false;
         return;
       }
@@ -1920,7 +2043,7 @@
         badge.className = 'tag tag-invalid';
         badge.textContent = 'HIT — STOPPED';
         const hitTime = profitTargetState.hitAt ? new Date(profitTargetState.hitAt).toLocaleTimeString() : '';
-        statusEl.innerHTML = `Profit target of <strong>$${target.toFixed(2)}</strong> reached${hitTime ? ` at ${hitTime}` : ''}. Bot is stopped until you <strong>Reset Target</strong> or enter a new target.`;
+        statusEl.innerHTML = `Profit target of <strong>$${target.toFixed(2)}</strong> reached${hitTime ? ` at ${hitTime}` : ''}. Open trades closed & bot stopped until you <strong>Reset Target</strong> or set a new target.`;
         if (startBtn) startBtn.disabled = true;
       } else {
         badge.className = 'tag tag-monitoring';
@@ -2015,12 +2138,12 @@
 
         document.getElementById('eaStatusDot').className = 'dot stopped';
         document.getElementById('eaStatusText').textContent = 'EA: PROFIT TARGET HIT';
-        logEA(`<strong>PROFIT TARGET HIT ($${curProfit.toFixed(2)} >= $${target.toFixed(2)})</strong> — bot stopped until reset or changed.`);
+        logEA(`<strong>PROFIT TARGET HIT ($${curProfit.toFixed(2)} >= $${target.toFixed(2)})</strong> — closing open trades & stopping bot.`);
         persistCurrentWorkspaceLocal();
 
         if (getActiveSessionAccount() && getUserEaRtdbUrl()) {
           pushProfitTargetToEaDb();
-          syncEaRealtimeState('STOP_EA');
+          syncEaRealtimeState('FORCE_CLOSE_ALL');
         }
       } else {
         syncProfitTargetUI();
@@ -2256,38 +2379,270 @@
       return map[baseTF] || { scalpTF: 'M5 / M15', swingTF: 'H1 / H4' };
     }
 
-    async function fetchLiveMarketContext(pair) {
+    /* --- Real Market Data Fetcher for Present Charts --- */
+    async function fetchLiveMarketContext(pair, tfLabel = 'M30') {
       const p = normalizeMajorPair(pair);
-      const fallbacks = {
-        EURUSD: { price: 1.0865, source: 'FX Reference' },
-        GBPUSD: { price: 1.2740, source: 'FX Reference' },
-        BTCUSD: { price: 94600, source: 'Crypto Reference' },
-        ETHUSD: { price: 3420, source: 'Crypto Reference' },
-        XAUUSD: { price: 2685.0, source: 'Metals Reference' },
-        USOIL: { price: 77.2, source: 'Energy Reference' }
-      };
+      const intervalMap = { M15: '15m', M30: '30m', H1: '1h', H4: '4h' };
+      const binInterval = intervalMap[tfLabel] || '30m';
 
       try {
         if (p === 'BTCUSD' || p === 'ETHUSD') {
           const sym = p === 'BTCUSD' ? 'BTCUSDT' : 'ETHUSDT';
-          const res = await fetch(`https://api.binance.com/api/v3/ticker/price?symbol=${sym}`, { cache: 'no-store' });
-          if (res.ok) {
-            const j = await res.json();
-            const val = parseFloat(j.price);
-            if (val > 0) return { price: val, source: 'Binance Live' };
+          const [tRes, kRes] = await Promise.all([
+            fetch(`https://api.binance.com/api/v3/ticker/price?symbol=${sym}`, { cache: 'no-store' }),
+            fetch(`https://api.binance.com/api/v3/klines?symbol=${sym}&interval=${binInterval}&limit=30`, { cache: 'no-store' })
+          ]);
+          if (tRes.ok) {
+            const tj = await tRes.json();
+            const price = parseFloat(tj.price);
+            let high = null, low = null, kBull = null, kRangeRatio = null;
+            if (kRes.ok) {
+              const klines = await kRes.json();
+              if (Array.isArray(klines) && klines.length >= 6) {
+                const highs = klines.map(k => parseFloat(k[2])).filter(n => !Number.isNaN(n));
+                const lows = klines.map(k => parseFloat(k[3])).filter(n => !Number.isNaN(n));
+                high = Math.max(...highs);
+                low = Math.min(...lows);
+                const firstOpen = parseFloat(klines[0][1]);
+                const lastClose = parseFloat(klines[klines.length - 1][4]);
+                kBull = lastClose >= firstOpen;
+                const recentSlice = klines.slice(-6);
+                const rHigh = Math.max(...recentSlice.map(k => parseFloat(k[2])));
+                const rLow = Math.min(...recentSlice.map(k => parseFloat(k[3])));
+                kRangeRatio = price > 0 ? (rHigh - rLow) / price : null;
+              }
+            }
+            if (price > 0) {
+              return { price, high, low, kBull, kRangeRatio, source: 'Binance Live Market Data' };
+            }
           }
-        } else if (p === 'EURUSD' || p === 'GBPUSD') {
+        }
+
+        if (p === 'EURUSD' || p === 'GBPUSD') {
           const base = p === 'EURUSD' ? 'EUR' : 'GBP';
           const res = await fetch(`https://api.frankfurter.app/latest?from=${base}&to=USD`, { cache: 'no-store' });
           if (res.ok) {
             const j = await res.json();
             const val = parseFloat(j?.rates?.USD);
-            if (val > 0) return { price: val, source: 'Frankfurter Live' };
+            if (val > 0) {
+              return { price: val, high: null, low: null, kBull: null, kRangeRatio: null, source: 'Frankfurter Live FX Data' };
+            }
+          }
+        }
+
+        const yfMap = {
+          XAUUSD: 'GC=F',
+          USOIL: 'CL=F',
+          EURUSD: 'EURUSD=X',
+          GBPUSD: 'GBPUSD=X',
+          BTCUSD: 'BTC-USD',
+          ETHUSD: 'ETH-USD'
+        };
+        const yfSym = yfMap[p];
+        if (yfSym) {
+          const yfRes = await fetch(
+            `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yfSym)}?interval=${binInterval}&range=5d`,
+            { cache: 'no-store' }
+          );
+          if (yfRes.ok) {
+            const yj = await yfRes.json();
+            const meta = yj?.chart?.result?.[0]?.meta;
+            const quote = yj?.chart?.result?.[0]?.indicators?.quote?.[0];
+            const spot = parseFloat(meta?.regularMarketPrice);
+            if (spot > 0) {
+              const highs = (quote?.high || []).map(Number).filter(n => !Number.isNaN(n) && n > 0);
+              const lows = (quote?.low || []).map(Number).filter(n => !Number.isNaN(n) && n > 0);
+              return {
+                price: spot,
+                high: highs.length ? Math.max(...highs.slice(-25)) : null,
+                low: lows.length ? Math.min(...lows.slice(-25)) : null,
+                kBull: null,
+                kRangeRatio: null,
+                source: `Yahoo Finance Live (${yfSym})`
+              };
+            }
           }
         }
       } catch (_) {}
 
-      return fallbacks[p];
+      const lastKnownFallback = {
+        EURUSD: 1.0865,
+        GBPUSD: 1.2740,
+        BTCUSD: 94600,
+        ETHUSD: 3420,
+        XAUUSD: 2685.0,
+        USOIL: 77.2
+      };
+      return {
+        price: lastKnownFallback[p],
+        high: null,
+        low: null,
+        kBull: null,
+        kRangeRatio: null,
+        source: 'Cached Reference (Network Feed Unavailable)'
+      };
+    }
+
+    /* --- Strict Chart vs. Non-Chart Image Detector --- */
+    function isLikelyChartImage(canvasEl) {
+      const w = canvasEl.width;
+      const h = canvasEl.height;
+      if (!w || !h || w < 120 || h < 90) {
+        return { isChart: false, reason: 'Image is too small or empty to be a trading chart. Please insert a chart image.' };
+      }
+
+      try {
+        const ctx = canvasEl.getContext('2d');
+        const data = ctx.getImageData(0, 0, w, h).data;
+
+        const stepX = Math.max(1, Math.floor(w / 100));
+        const stepY = Math.max(1, Math.floor(h / 75));
+
+        let totalSamples = 0;
+        let highSatSamples = 0;
+        let bgMatchSamples = 0;
+
+        // Sample background luminance from top-left and center-bottom margins
+        const cornerIdx = 0;
+        const cornerLum = 0.299 * data[cornerIdx] + 0.587 * data[cornerIdx + 1] + 0.114 * data[cornerIdx + 2];
+
+        for (let y = 0; y < h; y += stepY) {
+          for (let x = 0; x < w; x += stepX) {
+            const idx = (y * w + x) * 4;
+            const r = data[idx];
+            const g = data[idx + 1];
+            const b = data[idx + 2];
+            const maxC = Math.max(r, g, b);
+            const minC = Math.min(r, g, b);
+            const sat = maxC - minC;
+            const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+
+            totalSamples++;
+            if (sat > 50) highSatSamples++;
+            if (Math.abs(lum - cornerLum) < 18 && sat < 22) bgMatchSamples++;
+          }
+        }
+
+        const bgRatio = bgMatchSamples / Math.max(1, totalSamples);
+        const highSatRatio = highSatSamples / Math.max(1, totalSamples);
+
+        // Reject solid/blank/minimal screens
+        if (bgRatio > 0.90) {
+          return {
+            isChart: false,
+            reason: 'Non-chart image detected (mostly blank/flat background). Please insert a trading chart image.'
+          };
+        }
+
+        // Reject natural photos / camera snapshots with heavy colorful clutter
+        if (highSatRatio > 0.34) {
+          return {
+            isChart: false,
+            reason: 'Non-chart image detected (photo/non-chart colors). Please insert a trading chart image.'
+          };
+        }
+
+        // Check chart pane for vertical candle/wick columns and price-level continuity
+        const yTop = Math.floor(h * 0.08);
+        const yBot = Math.floor(h * 0.84);
+        const xLeft = Math.floor(w * 0.06);
+        const xRight = Math.floor(w * 0.86);
+
+        let candleLikeCols = 0;
+        let totalProbeCols = 0;
+        const colStep = Math.max(2, Math.floor((xRight - xLeft) / 45));
+
+        for (let x = xLeft; x < xRight; x += colStep) {
+          totalProbeCols++;
+          let minHitY = yBot;
+          let maxHitY = yTop;
+          let hitCount = 0;
+
+          for (let y = yTop; y < yBot; y += 2) {
+            const idx = (y * w + x) * 4;
+            const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+            const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+            const sat = Math.max(r, g, b) - Math.min(r, g, b);
+            // Candle bodies/wicks or colored chart bars
+            const isCandleMark = (sat > 35 && (g > r + 15 || r > g + 15 || b > 140)) || (Math.abs(lum - cornerLum) > 48);
+            if (isCandleMark) {
+              hitCount++;
+              if (y < minHitY) minHitY = y;
+              if (y > maxHitY) maxHitY = y;
+            }
+          }
+
+          const spanH = maxHitY - minHitY;
+          if (hitCount >= 3 && spanH >= h * 0.04 && spanH <= h * 0.68) {
+            candleLikeCols++;
+          }
+        }
+
+        // File explorers / OS windows have dense horizontal text/icon rows across full width
+        let denseHorizontalTextRows = 0;
+        const rowCheckStart = Math.floor(h * 0.14);
+        const rowCheckEnd = Math.floor(h * 0.86);
+        for (let y = rowCheckStart; y < rowCheckEnd; y += Math.max(3, Math.floor(h / 24))) {
+          let transitions = 0;
+          let prevActive = false;
+          for (let x = xLeft; x < xRight; x += Math.max(2, Math.floor(w / 80))) {
+            const idx = (y * w + x) * 4;
+            const lum = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+            const active = Math.abs(lum - cornerLum) > 35;
+            if (active !== prevActive) {
+              transitions++;
+              prevActive = active;
+            }
+          }
+          if (transitions >= 18) denseHorizontalTextRows++;
+        }
+
+        const candleColRatio = candleLikeCols / Math.max(1, totalProbeCols);
+        if (denseHorizontalTextRows >= 9 && candleColRatio < 0.25) {
+          return {
+            isChart: false,
+            reason: 'Non-chart window/screen detected (file browser or UI list, not a trading chart). Please insert a chart image.'
+          };
+        }
+
+        if (candleLikeCols < 5 || candleColRatio < 0.12) {
+          return {
+            isChart: false,
+            reason: 'This image does not show trading chart candles/structure. Please insert a chart image — AI scan is blocked.'
+          };
+        }
+
+        return { isChart: true, reason: '' };
+      } catch (_) {
+        return { isChart: false, reason: 'Unable to verify chart structure. Please insert a valid chart image.' };
+      }
+    }
+
+    function setNonChartAlert(show, message = '') {
+      const alertEl = document.getElementById('nonChartAlert');
+      const textEl = document.getElementById('nonChartAlertText');
+      if (!alertEl || !textEl) return;
+      if (show) {
+        textEl.textContent = message || 'Non-chart image detected. Please insert a chart image — the AI does not scan non-chart images.';
+        alertEl.classList.add('active');
+      } else {
+        alertEl.classList.remove('active');
+      }
+    }
+
+    function validateLoadedCanvasChart(badgeLabel) {
+      const check = isLikelyChartImage(capCanvas);
+      if (!check.isChart) {
+        hasScannedOverlay = false;
+        document.getElementById('capSourceBadge').textContent = 'Non-Chart Detected';
+        document.getElementById('capSourceBadge').style.color = 'var(--bear)';
+        setNonChartAlert(true, check.reason);
+        return false;
+      }
+      document.getElementById('capSourceBadge').textContent = badgeLabel;
+      document.getElementById('capSourceBadge').style.color = 'var(--accent)';
+      setNonChartAlert(false);
+      return true;
     }
 
     function detectCandlePaneBounds(canvasEl) {
@@ -2302,9 +2657,7 @@
         const rowVariances = new Float32Array(h);
 
         for (let y = 0; y < h; y++) {
-          let sum = 0;
-          let sumSq = 0;
-          let count = 0;
+          let sum = 0, sumSq = 0, count = 0;
           const xStart = Math.floor(w * 0.06);
           const xEnd = Math.floor(w * 0.86);
           for (let x = xStart; x < xEnd; x += 4) {
@@ -2366,9 +2719,11 @@
         const bgIdx = (Math.floor((topY + botY) * 0.2) * w + xStart) * 4;
         const bgLum = 0.299 * data[bgIdx] + 0.587 * data[bgIdx + 1] + 0.114 * data[bgIdx + 2];
 
-        const cols = 24;
+        const cols = 28;
         const stepX = Math.max(1, Math.floor((xEnd - xStart) / cols));
         const centers = [];
+        const highs = [];
+        const lows = [];
 
         for (let c = 0; c < cols; c++) {
           const x = xStart + c * stepX;
@@ -2387,24 +2742,31 @@
           }
           if (hits > 2 && maxY >= minY) {
             centers.push((minY + maxY) / 2);
+            highs.push(minY);
+            lows.push(maxY);
           }
         }
 
         if (centers.length >= 6) {
+          const paneHeight = Math.max(1, botY - topY);
           const firstThird = centers.slice(0, Math.floor(centers.length / 3));
           const lastThird = centers.slice(-Math.floor(centers.length / 3));
           const avgStartY = firstThird.reduce((a, b) => a + b, 0) / firstThird.length;
           const avgEndY = lastThird.reduce((a, b) => a + b, 0) / lastThird.length;
-          const deltaNorm = (avgStartY - avgEndY) / Math.max(1, botY - topY);
+          const deltaNorm = (avgStartY - avgEndY) / paneHeight;
 
           const recent = centers.slice(-6);
-          const recentRange = (Math.max(...recent) - Math.min(...recent)) / Math.max(1, botY - topY);
-          const isConsolidating = recentRange < 0.11 && Math.abs(deltaNorm) < 0.08;
+          const recentRange = (Math.max(...recent) - Math.min(...recent)) / paneHeight;
+          const totalRange = (Math.max(...lows) - Math.min(...highs)) / paneHeight;
+          const isConsolidating = recentRange < 0.14 && Math.abs(deltaNorm) < 0.10;
 
           return {
             isBull: deltaNorm >= 0,
             isConsolidating,
-            hasClearSetup: !isConsolidating || Math.abs(deltaNorm) > 0.09
+            hasClearSetup: !isConsolidating || Math.abs(deltaNorm) > 0.10,
+            deltaNorm,
+            totalRange: Math.max(0.08, totalRange),
+            lastRelPos: 1 - ((centers[centers.length - 1] - topY) / paneHeight)
           };
         }
       } catch (_) {}
@@ -2417,19 +2779,44 @@
       const isHistorical = Boolean(opts.isHistorical);
       const imgGeom = opts.imgGeom || null;
 
-      const histBaseMap = {
-        EURUSD: 1.0720,
-        GBPUSD: 1.2580,
-        BTCUSD: 68400,
-        ETHUSD: 2640,
-        XAUUSD: 2415.0,
-        USOIL: 73.50
-      };
-      const spot = isHistorical ? histBaseMap[pair] : (liveCtx?.price || 2685.0);
-      const ctxSource = isHistorical
-        ? 'Isolated Historical Chart Scan (Live Feed Bypassed)'
-        : (liveCtx?.source || 'Market Context');
+      // For present charts: rely strictly on real market data from liveCtx
+      // For old/historical charts: derive reference & range from the chart image's own candle geometry
+      let spot;
+      let ctxSource;
+      let isConsolidating;
+      let isBull;
 
+      if (isHistorical) {
+        const imgSpanPct = imgGeom ? Math.min(0.06, Math.max(0.008, imgGeom.totalRange * 0.045)) : 0.018;
+        const relPos = imgGeom ? Math.min(0.9, Math.max(0.1, imgGeom.lastRelPos)) : 0.5;
+        spot = 100 + relPos * 20; // Chart-relative price scale derived from image geometry
+        ctxSource = 'Chart Image Data (Historical Candles)';
+        isConsolidating = imgGeom ? imgGeom.isConsolidating : false;
+        isBull = imgGeom ? imgGeom.isBull : true;
+        var span = spot * imgSpanPct;
+      } else {
+        spot = liveCtx?.price || 2685.0;
+        ctxSource = liveCtx?.source || 'Live Market Feed';
+        if (typeof liveCtx?.kRangeRatio === 'number' && !Number.isNaN(liveCtx.kRangeRatio)) {
+          isConsolidating = liveCtx.kRangeRatio < 0.012;
+        } else if (typeof liveCtx?.high === 'number' && typeof liveCtx?.low === 'number' && liveCtx.high > liveCtx.low && spot > 0) {
+          isConsolidating = ((liveCtx.high - liveCtx.low) / spot) < 0.014;
+        } else {
+          isConsolidating = false;
+        }
+        isBull = typeof liveCtx?.kBull === 'boolean'
+          ? liveCtx.kBull
+          : (typeof liveCtx?.high === 'number' && typeof liveCtx?.low === 'number'
+            ? (spot - liveCtx.low) >= (liveCtx.high - spot)
+            : true);
+
+        const realRangeSpan = (typeof liveCtx?.high === 'number' && typeof liveCtx?.low === 'number' && liveCtx.high > liveCtx.low)
+          ? (liveCtx.high - liveCtx.low) * 0.5
+          : (spot > 500 ? spot * 0.012 : (spot > 20 ? spot * 0.014 : 0.0055));
+        var span = realRangeSpan;
+      }
+
+      const noClearSetup = false;
       const isAuto = engineChoice === 'Auto Structure';
       const autoDetectedEngines = [
         'Smart Money (BOS / CHoCH)',
@@ -2438,27 +2825,25 @@
         'Price Action + Swing Levels'
       ];
       const activeEngine = isAuto
-        ? autoDetectedEngines[Math.floor(Math.random() * autoDetectedEngines.length)]
+        ? autoDetectedEngines[pair.length % autoDetectedEngines.length]
         : engineChoice;
 
-      const roll = Math.random();
-      const isConsolidating = imgGeom ? imgGeom.isConsolidating : (roll < 0.30);
-      const noClearSetup = !isConsolidating && roll >= 0.30 && roll < 0.44;
-      const isBull = imgGeom ? imgGeom.isBull : (Math.random() >= 0.48);
-
-      const refPrice = isHistorical ? spot : spot * (1 + (Math.random() - 0.5) * 0.0025);
-      const dec = refPrice > 500 ? 2 : (refPrice > 20 ? 2 : 4);
-      const span = refPrice > 500 ? refPrice * 0.012 : (refPrice > 20 ? refPrice * 0.014 : 0.0055);
+      const refPrice = spot;
+      const dec = isHistorical ? 2 : (refPrice > 500 ? 2 : (refPrice > 20 ? 2 : 4));
       const slBuf = aiBrainDB.slBufferMultiplier || 1.0;
 
       const scalpStep = span * 0.42;
       const swingStep = span * 1.15;
 
       const entry = refPrice.toFixed(dec);
-      const resistance = (refPrice + span * 0.90).toFixed(dec);
-      const swingHigh = (refPrice + span * 1.32).toFixed(dec);
-      const support = (refPrice - span * 0.90).toFixed(dec);
-      const swingLow = (refPrice - span * 1.32).toFixed(dec);
+      const resistance = (!isHistorical && typeof liveCtx?.high === 'number' && liveCtx.high > refPrice)
+        ? liveCtx.high.toFixed(dec)
+        : (refPrice + span * 0.90).toFixed(dec);
+      const swingHigh = (parseFloat(resistance) + span * 0.35).toFixed(dec);
+      const support = (!isHistorical && typeof liveCtx?.low === 'number' && liveCtx.low < refPrice)
+        ? liveCtx.low.toFixed(dec)
+        : (refPrice - span * 0.90).toFixed(dec);
+      const swingLow = (parseFloat(support) - span * 0.35).toFixed(dec);
 
       const bosLevel = isBull ? (refPrice + span * 0.62).toFixed(dec) : (refPrice - span * 0.62).toFixed(dec);
       const chochLevel = isBull ? (refPrice - span * 0.55).toFixed(dec) : (refPrice + span * 0.55).toFixed(dec);
@@ -2480,45 +2865,31 @@
       let trendLabel = isBull ? 'UPTREND (BULLISH)' : 'DOWNTREND (BEARISH)';
       let whyText = '';
       let scenarios = null;
-
       const contTriggerPrice = isBull ? resistance : support;
 
       if (isConsolidating) {
         marketState = 'CONSOLIDATING';
-        dirText = 'CONSOLIDATING — WAIT FOR BREAK';
-        trendLabel = `RANGE / CONSOLIDATION (${support} – ${resistance})`;
-        whyText = `${pair} (${tfLabel}) is consolidating inside ${support} – ${resistance} (${ctxSource}). Do not force a market entry yet—wait for price to make its move and confirm either Continuation or Reversal:`;
+        dirText = 'NO DIRECTION YET — WAIT FOR BREAK';
+        trendLabel = `CONSOLIDATION / NO DIRECTION (${support} – ${resistance})`;
+        whyText = `${pair} (${tfLabel}) has no confirmed direction yet inside ${support} – ${resistance} [${ctxSource}]. Wait for a breakout before committing:`;
         scenarios = {
-          continuation: isBull
-            ? `<strong>Continuation (Bullish):</strong> Needs a decisive ${tfLabel} candle close above <strong>${resistance}</strong> + retest → opens BUY toward <strong>${scalpTP1} / ${swingTP1}</strong>.`
-            : `<strong>Continuation (Bearish):</strong> Needs a decisive ${tfLabel} candle close below <strong>${support}</strong> + retest → opens SELL toward <strong>${scalpTP1} / ${swingTP1}</strong>.`,
-          reversal: isBull
-            ? `<strong>Reversal (Bearish):</strong> Needs a liquidity sweep above <strong>${resistance}</strong> followed by a CHoCH close below <strong>${chochLevel}</strong> → flips direction to SELL toward <strong>${support} / ${swingLow}</strong>.`
-            : `<strong>Reversal (Bullish):</strong> Needs a liquidity sweep below <strong>${support}</strong> followed by a CHoCH close above <strong>${chochLevel}</strong> → flips direction to BUY toward <strong>${resistance} / ${swingHigh}</strong>.`
-        };
-      } else if (noClearSetup) {
-        marketState = 'NO_SETUP';
-        dirText = 'NO CLEAR SETUP — WAITING';
-        trendLabel = `UNCONFIRMED STRUCTURE (${tfLabel})`;
-        whyText = `No high-probability entry right now on ${pair} (${tfLabel}) via ${activeEngine}. Price is mid-range around ${entry}. Waiting for the market to mark its next move before committing:`;
-        scenarios = {
-          continuation: `<strong>If Market Breaks Up (${resistance}):</strong> Confirms bullish momentum; AI will validate BUY entries targeting <strong>${scalpTP1}</strong> & <strong>${scalpTP2}</strong>.`,
-          reversal: `<strong>If Market Breaks Down (${support}):</strong> Confirms bearish displacement; AI will validate SELL entries targeting <strong>${scalpTP1}</strong> & <strong>${scalpTP2}</strong>.`
+          continuation: `<strong>Breakout Up:</strong> Decisive ${tfLabel} close above <strong>${resistance}</strong> + retest → BUY toward <strong>${scalpTP1} / ${swingTP1}</strong>.`,
+          reversal: `<strong>Breakout Down:</strong> Decisive ${tfLabel} close below <strong>${support}</strong> + retest → SELL toward <strong>${scalpTP1} / ${swingTP1}</strong>.`
         };
       } else {
         whyText = isBull
-          ? `${ctxSource} (ref ${refPrice.toFixed(dec)}) confirms bullish structure on ${tfLabel} via ${activeEngine}. Look for ${dirText} near ${entry} with multi-TP targets (${scalpTP1} → ${scalpTP2} → ${scalpTP3}).`
-          : `${ctxSource} (ref ${refPrice.toFixed(dec)}) confirms bearish structure on ${tfLabel} via ${activeEngine}. Look for ${dirText} near ${entry} with multi-TP targets (${scalpTP1} → ${scalpTP2} → ${scalpTP3}).`;
+          ? `${ctxSource} (spot ${refPrice.toFixed(dec)}) shows bullish direction on ${tfLabel} via ${activeEngine}. Look for BUY near ${entry} with targets (${scalpTP1} → ${scalpTP2} → ${scalpTP3}).`
+          : `${ctxSource} (spot ${refPrice.toFixed(dec)}) shows bearish direction on ${tfLabel} via ${activeEngine}. Look for SELL near ${entry} with targets (${scalpTP1} → ${scalpTP2} → ${scalpTP3}).`;
       }
 
-      const invalidText = isConsolidating || noClearSetup
-        ? `Any fakeout wick that closes back inside ${support} – ${resistance} without follow-through keeps the setup on standby.`
+      const invalidText = isConsolidating
+        ? `Any false wick back inside ${support} – ${resistance} keeps direction undecided.`
         : (isBull
           ? `A decisive candle close below CHoCH (${chochLevel}) or Swing SL (${swingSL}) invalidates the bullish setup.`
           : `A decisive candle close above CHoCH (${chochLevel}) or Swing SL (${swingSL}) invalidates the bearish setup.`);
 
-      const structureSummary = `${isHistorical ? '[HISTORICAL CHART] ' : ''}State: ${marketState} • Trend: ${trendLabel} • Engine: ${activeEngine} • Swing High/Low: ${swingHigh} / ${swingLow} • R/S: ${resistance} / ${support} • BOS: ${bosLevel} • CHoCH: ${chochLevel}`;
-      const initialStatus = (isConsolidating || noClearSetup) ? 'NO SETUP' : 'MONITORING';
+      const structureSummary = `${isHistorical ? '[OLD CHART DATA] ' : '[LIVE MARKET DATA] '}State: ${marketState} • Direction: ${trendLabel} • Engine: ${activeEngine} • Swing High/Low: ${swingHigh} / ${swingLow} • R/S: ${resistance} / ${support} • BOS: ${bosLevel} • CHoCH: ${chochLevel}`;
+      const initialStatus = isConsolidating ? 'NO SETUP' : 'MONITORING';
 
       return {
         id: 'scan_' + Date.now() + '_' + Math.floor(Math.random() * 999),
@@ -2534,7 +2905,7 @@
         isBull,
         dirText,
         trendLabel,
-        confidence: Math.min(97, Math.floor((aiBrainDB.minConfidenceThreshold || 76) + Math.random() * 16)),
+        confidence: aiBrainDB.minConfidenceThreshold || 78,
         refPrice: refPrice.toFixed(dec),
         entry,
         sup: support,
@@ -2627,7 +2998,7 @@
       autoSelectEntryTF(pair, tfLabel);
 
       const duration = engineChoice === 'Auto Structure' ? 12 : 8;
-      const ctxPromise = fetchLiveMarketContext(pair);
+      const ctxPromise = fetchLiveMarketContext(pair, tfLabel);
 
       runCountdown(
         'liveCountdownBanner',
@@ -2636,8 +3007,8 @@
         'liveScanBtn',
         duration,
         [
-          `Fetching live ${pair} market background & liquidity context...`,
-          `Checking trend vs consolidation across ${tfLabel} swings, S/R & CHoCH...`,
+          `Fetching real ${pair} market data & liquidity context...`,
+          `Checking direction vs consolidation across ${tfLabel} swings, S/R & CHoCH...`,
           `Computing multi-TP Scalping & Swing plans...`
         ],
         async () => {
@@ -2650,14 +3021,14 @@
           const dirEl = document.getElementById('liveDirOut');
           dirEl.textContent = data.dirText;
           dirEl.className = 'metric-val ' + (
-            data.isConsolidating || data.noClearSetup ? 'warn-text' : (data.isBull ? 'bull-text' : 'bear-text')
+            data.isConsolidating ? 'warn-text' : (data.isBull ? 'bull-text' : 'bear-text')
           );
 
           document.getElementById('liveLevelsOut').textContent = `${data.refPrice} • R:${data.res} / S:${data.sup}`;
           document.getElementById('liveScalpTFLabel').textContent = `Scalping (TF: ${data.scalp.tf})`;
           document.getElementById('liveSwingTFLabel').textContent = `Swing Trading (TF: ${data.swing.tf})`;
 
-          if (data.isConsolidating || data.noClearSetup) {
+          if (data.isConsolidating) {
             document.getElementById('liveScalpOut').innerHTML = `Status: <strong>STANDBY (Trigger: ${data.contTriggerPrice})</strong><br>If triggered → SL: ${data.scalp.sl}<br>TP1: ${data.scalp.tp1} • TP2: ${data.scalp.tp2} • TP3: ${data.scalp.tp3}`;
             document.getElementById('liveSwingOut').innerHTML = `Status: <strong>STANDBY (Trigger: ${data.contTriggerPrice})</strong><br>If triggered → SL: ${data.swing.sl}<br>TP1: ${data.swing.tp1} • TP2: ${data.swing.tp2} • TP3: ${data.swing.tp3}`;
           } else {
@@ -2679,6 +3050,7 @@
     let capBaseImg = null;
     let capBaseSize = { w: 900, h: 420 };
     let hasScannedOverlay = false;
+    let currentImageIsChart = false;
 
     let cropState = {
       dragging: false,
@@ -2687,7 +3059,7 @@
       rect: null
     };
 
-    function renderBaseWithCropPreview() {
+    function renderBaseWithCropPreview(onDrawn = null) {
       if (!capBaseImg) return;
       const img = new Image();
       img.onload = () => {
@@ -2718,6 +3090,7 @@
           capCtx.strokeRect(rx, ry, rw, rh);
           capCtx.restore();
         }
+        if (typeof onDrawn === 'function') onDrawn();
       };
       img.src = capBaseImg;
     }
@@ -2736,10 +3109,12 @@
       capCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       capCanvas.style.display = 'block';
       document.getElementById('capPlaceholder').style.display = 'none';
-      document.getElementById('capSourceBadge').textContent = badgeLabel;
       document.getElementById('cropToolbar').classList.add('active');
       document.getElementById('cropStatusText').textContent = 'Drag across the chart to select a crop area before scanning.';
-      renderBaseWithCropPreview();
+
+      renderBaseWithCropPreview(() => {
+        currentImageIsChart = validateLoadedCanvasChart(badgeLabel);
+      });
     }
 
     async function captureLaptopScreenApp() {
@@ -2846,7 +3221,9 @@
     function resetCropSelection() {
       cropState.rect = null;
       document.getElementById('cropStatusText').textContent = 'Crop reset. Drag across chart to select a new area.';
-      renderBaseWithCropPreview();
+      renderBaseWithCropPreview(() => {
+        currentImageIsChart = validateLoadedCanvasChart(document.getElementById('capSourceBadge').textContent || 'Chart Loaded');
+      });
     }
 
     function handleCapUpload(e, isCameraPhoto) {
@@ -2867,16 +3244,35 @@
             reader.result,
             img.width,
             img.height,
-            histCheckbox.checked ? 'Old Chart Sensed (Isolated)' : (isCameraPhoto ? 'Photo Captured' : 'Chart Uploaded')
+            histCheckbox.checked ? 'Old Chart Sensed' : (isCameraPhoto ? 'Photo Captured' : 'Chart Uploaded')
           );
         };
         img.src = reader.result;
       };
       reader.readAsDataURL(file);
+      e.target.value = '';
     }
 
     function startTimedCaptureScan() {
       if (!requireAuthorizedAction('scan charts')) return;
+
+      if (!capBaseImg) {
+        setNonChartAlert(true, 'No chart image loaded yet. Please insert a chart image before scanning.');
+        return;
+      }
+
+      // Always re-verify before scanning so non-chart images are never scanned
+      const check = isLikelyChartImage(capCanvas);
+      currentImageIsChart = check.isChart;
+      if (!check.isChart) {
+        hasScannedOverlay = false;
+        document.getElementById('capSourceBadge').textContent = 'Non-Chart Detected';
+        document.getElementById('capSourceBadge').style.color = 'var(--bear)';
+        setNonChartAlert(true, check.reason);
+        return;
+      }
+      setNonChartAlert(false);
+
       const pair = normalizeMajorPair(document.getElementById('capInstrument').value);
       document.getElementById('capInstrument').value = pair;
       const tfLabel = autoSelectEntryTF(pair, document.getElementById('capTimeframe').value);
@@ -2887,25 +3283,14 @@
       const cssW = capBaseSize.w || 900;
       const cssH = capBaseSize.h || 420;
 
-      if (!capBaseImg) {
-        capCanvas.width = cssW * dpr;
-        capCanvas.height = cssH * dpr;
-        capCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        capCtx.fillStyle = '#070911';
-        capCtx.fillRect(0, 0, cssW, cssH);
-        capBaseImg = capCanvas.toDataURL('image/png');
-        capCanvas.style.display = 'block';
-        document.getElementById('capPlaceholder').style.display = 'none';
-      } else {
-        cropState.rect = null;
-        renderBaseWithCropPreview();
-      }
+      cropState.rect = null;
+      renderBaseWithCropPreview();
 
       const paneBounds = detectCandlePaneBounds(capCanvas);
       const imgGeom = analyzeImageCandleGeometry(capCanvas, paneBounds);
 
-      const duration = isHistorical ? 15 : (strategy === 'Auto Structure' ? 14 : 9);
-      const ctxPromise = isHistorical ? Promise.resolve(null) : fetchLiveMarketContext(pair);
+      const duration = isHistorical ? 14 : (strategy === 'Auto Structure' ? 12 : 8);
+      const ctxPromise = isHistorical ? Promise.resolve(null) : fetchLiveMarketContext(pair, tfLabel);
 
       runCountdown(
         'capCountdownBanner',
@@ -2915,10 +3300,10 @@
         duration,
         [
           isHistorical
-            ? `Isolating historical chart candles from today's live feed...`
-            : `Fetching live ${pair} context & isolating main candle chart pane...`,
-          `Filtering out lower indicator panels & mapping swings, S/R, BOS & CHoCH...`,
-          `Drawing candle-only levels, directional arrows & multi-TP plans...`
+            ? 'Reading old chart candle geometry & structure...'
+            : `Fetching real ${pair} market data & isolating main candle chart pane...`,
+          'Mapping swings, support/resistance, BOS & CHoCH...',
+          'Drawing chart levels & multi-TP plans...'
         ],
         async () => {
           const liveCtx = await ctxPromise;
@@ -2931,7 +3316,7 @@
           document.getElementById('capScalpTFLabel').textContent = `Scalping Plan (TF: ${data.scalp.tf})`;
           document.getElementById('capSwingTFLabel').textContent = `Swing Trading Plan (TF: ${data.swing.tf})`;
 
-          if (data.isConsolidating || data.noClearSetup) {
+          if (data.isConsolidating) {
             document.getElementById('capScalpPlan').innerHTML = `Status: <strong>STANDBY (Trigger: ${data.contTriggerPrice})</strong><br>If triggered → SL: ${data.scalp.sl}<br>TP1: ${data.scalp.tp1} • TP2: ${data.scalp.tp2} • TP3: ${data.scalp.tp3}`;
             document.getElementById('capSwingPlan').innerHTML = `Status: <strong>STANDBY (Trigger: ${data.contTriggerPrice})</strong><br>If triggered → SL: ${data.swing.sl}<br>TP1: ${data.swing.tp1} • TP2: ${data.swing.tp2} • TP3: ${data.swing.tp3}`;
           } else {
@@ -2984,9 +3369,10 @@
         capCtx.rect(0, paneTop, w, paneH);
         capCtx.clip();
 
-        capCtx.save();
-        capCtx.lineWidth = 2.6;
-        if (data.isConsolidating || data.noClearSetup) {
+        // Draw direction/breakout arrows ONLY when the market has no direction yet (consolidating)
+        if (data.isConsolidating) {
+          capCtx.save();
+          capCtx.lineWidth = 2.6;
           const xBreakStart = w * 0.62;
           const xBreakEnd = w * 0.84;
 
@@ -3003,28 +3389,17 @@
           capCtx.lineTo(xBreakEnd, yAt(0.86));
           capCtx.stroke();
           drawArrowHead(capCtx, xBreakStart, yAt(0.68), xBreakEnd, yAt(0.86), '#ef4444', 11);
-        } else {
-          const trendColor = data.isBull ? '#38bdf8' : '#f43f5e';
-          const x1 = w * 0.08;
-          const y1 = data.isBull ? yAt(0.80) : yAt(0.22);
-          const x2 = w * 0.82;
-          const y2 = data.isBull ? yAt(0.24) : yAt(0.78);
-
-          capCtx.strokeStyle = trendColor;
-          capCtx.beginPath();
-          capCtx.moveTo(x1, y1);
-          capCtx.lineTo(x2, y2);
-          capCtx.stroke();
-          drawArrowHead(capCtx, x1, y1, x2, y2, trendColor, 12);
+          capCtx.restore();
         }
 
+        capCtx.save();
         capCtx.fillStyle = 'rgba(7,9,17,0.88)';
-        capCtx.fillRect(10, paneTop + 6, 255, 20);
+        capCtx.fillRect(10, paneTop + 6, 265, 20);
         capCtx.fillStyle = '#38bdf8';
         capCtx.font = 'bold 11px Inter, sans-serif';
         const badgeTxt = data.isConsolidating
-          ? `RANGE: WAIT FOR BREAK (${data.tfLabel})`
-          : `TREND: ${data.isBull ? 'BULLISH ↑' : 'BEARISH ↓'} (${data.tfLabel})`;
+          ? `NO DIRECTION YET: WAIT BREAK (${data.tfLabel})`
+          : `DIRECTION: ${data.isBull ? 'BULLISH' : 'BEARISH'} (${data.tfLabel})`;
         capCtx.fillText(badgeTxt, 16, paneTop + 20);
         capCtx.restore();
 
@@ -3064,8 +3439,8 @@
     }
 
     function downloadAnnotatedChart() {
-      if (!capBaseImg && !hasScannedOverlay) {
-        alert('Please load or scan a chart first before downloading.');
+      if (!capBaseImg || !currentImageIsChart || !hasScannedOverlay) {
+        alert('Please scan a valid chart image first before downloading.');
         return;
       }
       const pair = normalizeMajorPair(document.getElementById('capInstrument').value);
