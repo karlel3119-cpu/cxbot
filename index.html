@@ -794,7 +794,7 @@
 
     <div class="status-pill">
       <span id="eaStatusDot" class="dot"></span>
-      <span id="eaStatusText">EA: STANDBY</span>
+      <span id="eaStatusText">EA: UNLINKED</span>
       <span class="sep-part" style="color:var(--muted);">|</span>
       <span id="headerEntryTF" class="tf-part accent-text">TF: AUTO</span>
     </div>
@@ -878,32 +878,32 @@
     <div class="card">
       <div class="card-title">
         <span>Real-Time Account Status</span>
-        <span style="font-size:0.75rem;color:var(--bull);">LIVE</span>
+        <span id="eaLiveLinkBadge" style="font-size:0.75rem;color:var(--warn);">WAITING FOR MT5 / EA</span>
       </div>
 
       <div class="metrics-grid-3">
         <div class="metric-box">
           <div class="metric-label">Balance</div>
-          <div id="accBalance" class="metric-val bull-text">$1,000.00</div>
+          <div id="accBalance" class="metric-val">--</div>
         </div>
         <div class="metric-box">
           <div class="metric-label">Open Trades</div>
-          <div id="accOpenCount" class="metric-val warn-text">0</div>
+          <div id="accOpenCount" class="metric-val">--</div>
         </div>
         <div class="metric-box">
           <div class="metric-label">Closed Trades</div>
-          <div id="accClosedCount" class="metric-val accent-text">0</div>
+          <div id="accClosedCount" class="metric-val">--</div>
         </div>
       </div>
 
       <div class="metrics-grid">
         <div class="metric-box">
           <div class="metric-label">AI Entry Timeframe</div>
-          <div id="eaControllerTF" class="metric-val accent-text">M15</div>
+          <div id="eaControllerTF" class="metric-val accent-text">--</div>
         </div>
         <div class="metric-box">
           <div class="metric-label">Floating P&L</div>
-          <div id="accFloatingPnL" class="metric-val">$0.00</div>
+          <div id="accFloatingPnL" class="metric-val">--</div>
         </div>
       </div>
 
@@ -1168,11 +1168,11 @@
         <div class="two-input-grid">
           <div class="field-group">
             <label for="loginUsername">Username</label>
-            <input id="loginUsername" type="text" autocomplete="username" placeholder="Enter username (default: trazon)" />
+            <input id="loginUsername" type="text" autocomplete="username" placeholder="Enter username" />
           </div>
           <div class="field-group">
             <label for="loginPassword">Password</label>
-            <input id="loginPassword" type="password" autocomplete="current-password" placeholder="Enter password (default: 3119)" />
+            <input id="loginPassword" type="password" autocomplete="current-password" placeholder="Enter password" />
           </div>
         </div>
         <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
@@ -1211,12 +1211,12 @@
             <span style="font-size:0.72rem;color:var(--accent);">Independent EA DB</span>
           </div>
           <div style="font-size:0.76rem;color:var(--muted);margin-bottom:8px;">
-            Separate from the App Realtime Database. Connect your MT5 EA and this controller to your own EA Realtime Database URL.
+            Not saved yet until you enter a dedicated EA Realtime Database URL. Never replicates the App Realtime Database.
           </div>
           <div class="field-group" style="margin-top:0;">
-            <label for="userEaRtdbInput">Your EA Realtime Database URL</label>
+            <label for="userEaRtdbInput">Your EA Realtime Database URL (Unset until saved)</label>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <input id="userEaRtdbInput" type="text" style="flex:1;min-width:220px;" placeholder="https://your-ea-db.firebaseio.com" />
+              <input id="userEaRtdbInput" type="text" style="flex:1;min-width:220px;" placeholder="Not saved yet — enter EA Firebase URL" />
               <button class="action-btn secondary-accent" onclick="saveUserEaRtdbEndpoint()">Save EA DB</button>
             </div>
           </div>
@@ -1240,11 +1240,11 @@
         <div class="two-input-grid">
           <div class="field-group">
             <label for="newAcctUsername">Username</label>
-            <input id="newAcctUsername" type="text" placeholder="e.g. trader01" />
+            <input id="newAcctUsername" type="text" placeholder="Username (editable)" />
           </div>
           <div class="field-group">
             <label for="newAcctPassword">Password</label>
-            <input id="newAcctPassword" type="text" placeholder="Set password" />
+            <input id="newAcctPassword" type="text" placeholder="Password (editable)" />
           </div>
         </div>
 
@@ -1290,26 +1290,29 @@
   </section>
 
   <script>
-    const DEFAULT_APP_DB_URL = 'https://cxbot-ccd72-default-rtdb.asia-southeast1.firebasedatabase.app'; //
-    const DEFAULT_EA_DB_URL = 'https://cxbot-ccd72-default-rtdb.asia-southeast1.firebasedatabase.app'; //
-    const ADMIN_USER = 'trazon';
-    const ADMIN_PASS = '3119';
+    const DEFAULT_APP_DB_URL = 'https://cxbot-ccd72-default-rtdb.asia-southeast1.firebasedatabase.app';
+    // EA Firebase is intentionally blank until saved; never copy DEFAULT_APP_DB_URL here.
+    const DEFAULT_EA_DB_URL = '';
+    const DEFAULT_ADMIN_USER = 'trazon';
+    const DEFAULT_ADMIN_PASS = '3119';
     const MAJOR_PAIRS = ['EURUSD', 'GBPUSD', 'BTCUSD', 'ETHUSD', 'XAUUSD', 'USOIL'];
 
     const STORAGE_KEYS = {
-      appDbUrl: 'cx_trazon_app_rtdb_url_v2',
-      accounts: 'cx_trazon_accounts_v2',
-      session: 'cx_trazon_session_v2',
-      lastSync: 'cx_trazon_last_sync_ts_v2'
+      appDbUrl: 'cx_trazon_app_rtdb_url_v3',
+      accounts: 'cx_trazon_accounts_v3',
+      session: 'cx_trazon_session_v3',
+      lastSync: 'cx_trazon_last_sync_ts_v3'
     };
 
-    function cleanDbUrl(raw, fallback = DEFAULT_APP_DB_URL) {
-      let u = String(raw || '').trim().replace(/\/+$/, '');
+    function cleanDbUrl(raw, fallback = '') {
+      const trimmed = String(raw || '').trim();
+      if (!trimmed) return fallback;
+      let u = trimmed.replace(/\/+$/, '');
       if (u.endsWith('.json')) u = u.slice(0, -5);
       return u || fallback;
     }
 
-    let appRtdbUrl = cleanDbUrl(localStorage.getItem(STORAGE_KEYS.appDbUrl) || DEFAULT_APP_DB_URL, DEFAULT_APP_DB_URL);
+    let appRtdbUrl = cleanDbUrl(localStorage.getItem(STORAGE_KEYS.appDbUrl), DEFAULT_APP_DB_URL);
 
     function computeExpiryFromCredit(unit, amount, baseMs = Date.now()) {
       if (unit === 'lifetime') return null;
@@ -1336,10 +1339,11 @@
 
     function defaultAccountsMap() {
       return {
-        [ADMIN_USER]: {
-          username: ADMIN_USER,
-          password: ADMIN_PASS,
-          eaRtdbUrl: DEFAULT_EA_DB_URL,
+        [DEFAULT_ADMIN_USER]: {
+          username: DEFAULT_ADMIN_USER,
+          password: DEFAULT_ADMIN_PASS,
+          isAdmin: true,
+          eaRtdbUrl: '',
           expiresAt: null,
           lastCredentialChangeAt: 0,
           updatedAt: Date.now()
@@ -1347,55 +1351,50 @@
       };
     }
 
+    function findAdminKey(mapObj) {
+      if (!mapObj || typeof mapObj !== 'object') return null;
+      const explicit = Object.keys(mapObj).find(k => mapObj[k] && mapObj[k].isAdmin === true);
+      if (explicit) return explicit;
+      const byName = Object.keys(mapObj).find(k => k.toLowerCase() === DEFAULT_ADMIN_USER);
+      return byName || null;
+    }
+
     let accountsMap = JSON.parse(localStorage.getItem(STORAGE_KEYS.accounts) || 'null') || defaultAccountsMap();
-    if (!accountsMap[ADMIN_USER]) {
-      accountsMap[ADMIN_USER] = {
-        username: ADMIN_USER,
-        password: ADMIN_PASS,
-        eaRtdbUrl: DEFAULT_EA_DB_URL,
-        expiresAt: null,
-        lastCredentialChangeAt: 0,
-        updatedAt: Date.now()
-      };
+    let adminAccountKey = findAdminKey(accountsMap);
+    if (!adminAccountKey) {
+      accountsMap[DEFAULT_ADMIN_USER] = defaultAccountsMap()[DEFAULT_ADMIN_USER];
+      adminAccountKey = DEFAULT_ADMIN_USER;
     } else {
-      accountsMap[ADMIN_USER].username = ADMIN_USER;
-      accountsMap[ADMIN_USER].password = ADMIN_PASS;
-      accountsMap[ADMIN_USER].expiresAt = null;
-      if (!accountsMap[ADMIN_USER].eaRtdbUrl) {
-        accountsMap[ADMIN_USER].eaRtdbUrl = DEFAULT_EA_DB_URL;
-      }
+      accountsMap[adminAccountKey].isAdmin = true;
+      accountsMap[adminAccountKey].expiresAt = null;
+      accountsMap[adminAccountKey].eaRtdbUrl = cleanDbUrl(accountsMap[adminAccountKey].eaRtdbUrl, '');
     }
 
     let currentSessionUser = localStorage.getItem(STORAGE_KEYS.session) || null;
     let editingUserKey = null;
     let lastCloudSyncAt = Number(localStorage.getItem(STORAGE_KEYS.lastSync) || 0);
     let lastEaSyncAt = 0;
+    let eaConnectedLive = false;
     let isApplyingRemoteSync = false;
 
     function isAdminLoggedIn() {
-      return Boolean(currentSessionUser && currentSessionUser.toLowerCase() === ADMIN_USER);
+      if (!currentSessionUser) return false;
+      const rec = accountsMap[currentSessionUser];
+      return Boolean(rec && rec.isAdmin === true);
     }
 
     function getActiveSessionAccount() {
       if (!currentSessionUser) return null;
-      if (currentSessionUser.toLowerCase() === ADMIN_USER) {
-        if (!accountsMap[ADMIN_USER]) {
-          accountsMap[ADMIN_USER] = defaultAccountsMap()[ADMIN_USER];
-        }
-        return accountsMap[ADMIN_USER];
-      }
       const rec = accountsMap[currentSessionUser];
       if (!rec || !isAccountActive(rec)) return null;
-      if (!rec.eaRtdbUrl) rec.eaRtdbUrl = DEFAULT_EA_DB_URL;
+      rec.eaRtdbUrl = cleanDbUrl(rec.eaRtdbUrl, '');
       return rec;
     }
 
     function getUserEaRtdbUrl() {
       const active = getActiveSessionAccount();
-      if (active && active.eaRtdbUrl) {
-        return cleanDbUrl(active.eaRtdbUrl, DEFAULT_EA_DB_URL);
-      }
-      return DEFAULT_EA_DB_URL;
+      if (!active) return '';
+      return cleanDbUrl(active.eaRtdbUrl, '');
     }
 
     function setAccountFeedback(msg, isError = false) {
@@ -1423,7 +1422,7 @@
       const inputVal = document.getElementById('firebaseUrl')?.value || '';
       appRtdbUrl = cleanDbUrl(inputVal, DEFAULT_APP_DB_URL);
       localStorage.setItem(STORAGE_KEYS.appDbUrl, appRtdbUrl);
-      if (typeof logEA === 'function') logEA('App Realtime Database updated.');
+      logEA('App Realtime Database updated.');
       await pushAppState();
       await pullAppState();
     }
@@ -1435,14 +1434,24 @@
         return;
       }
       const rawUrl = document.getElementById('userEaRtdbInput')?.value || '';
-      const cleaned = cleanDbUrl(rawUrl, DEFAULT_EA_DB_URL);
+      const cleaned = cleanDbUrl(rawUrl, '');
       active.eaRtdbUrl = cleaned;
       active.updatedAt = Date.now();
       accountsMap[active.username] = active;
       saveAccountsLocal();
       document.getElementById('userEaRtdbInput').value = cleaned;
+
+      if (!cleaned) {
+        eaConnectedLive = false;
+        setAccountFeedback(`EA Realtime Database cleared for ${active.username}.`);
+        logEA('EA DB endpoint cleared (unlinked).');
+        renderAcct();
+        await pushAppState();
+        return;
+      }
+
       setAccountFeedback(`Personal EA Realtime Database saved for ${active.username}.`);
-      if (typeof logEA === 'function') logEA(`EA DB endpoint set: ${cleaned}`);
+      logEA(`EA DB endpoint set: ${cleaned}`);
       await pushAppState();
       await syncEaRealtimeState();
     }
@@ -1470,7 +1479,7 @@
         loginPanel?.classList.add('hidden-panel');
         profilePanel?.classList.remove('hidden-panel');
         if (badge) {
-          badge.textContent = 'Signed In';
+          badge.textContent = admin ? 'Signed In (Admin)' : 'Signed In';
           badge.style.color = 'var(--bull)';
         }
         document.getElementById('activeUserDisplay').textContent = active.username;
@@ -1479,7 +1488,7 @@
         document.getElementById('profileNewPassword').value = active.password;
         const eaDbInput = document.getElementById('userEaRtdbInput');
         if (eaDbInput) {
-          eaDbInput.value = cleanDbUrl(active.eaRtdbUrl || DEFAULT_EA_DB_URL, DEFAULT_EA_DB_URL);
+          eaDbInput.value = cleanDbUrl(active.eaRtdbUrl, '');
         }
 
         lockedMsg?.classList.add('hidden-panel');
@@ -1515,15 +1524,14 @@
       if (!tbody) return;
       tbody.innerHTML = '';
       Object.values(accountsMap).forEach(u => {
-        const isCoreAdmin = u.username.toLowerCase() === ADMIN_USER;
         const tr = document.createElement('tr');
         tr.innerHTML = `
-          <td><strong>${escapeHtml(u.username)}</strong></td>
+          <td><strong>${escapeHtml(u.username)}</strong>${u.isAdmin ? ' <span class="accent-text" style="font-size:0.7rem;">[ADMIN]</span>' : ''}</td>
           <td>${escapeHtml(u.password)}</td>
           <td>${formatRemainingAccess(u.expiresAt)}</td>
           <td style="display:flex;gap:5px;flex-wrap:wrap;">
             <button class="action-btn mini-edit" onclick="beginEditAccount('${encodeURIComponent(u.username)}')">Edit</button>
-            ${isCoreAdmin ? '' : `<button class="action-btn mini-del" onclick="deleteManagedAccount('${encodeURIComponent(u.username)}')">Delete</button>`}
+            ${u.isAdmin ? '' : `<button class="action-btn mini-del" onclick="deleteManagedAccount('${encodeURIComponent(u.username)}')">Delete</button>`}
           </td>
         `;
         tbody.appendChild(tr);
@@ -1544,7 +1552,7 @@
       editingUserKey = uname;
       document.getElementById('newAcctUsername').value = rec.username;
       document.getElementById('newAcctPassword').value = rec.password;
-      if (rec.expiresAt === null) {
+      if (rec.expiresAt === null || rec.expiresAt === undefined) {
         document.getElementById('newAcctDurationType').value = 'lifetime';
       } else {
         document.getElementById('newAcctDurationType').value = 'days';
@@ -1568,7 +1576,16 @@
 
       const targetKey = editingUserKey || uInput;
       const existing = accountsMap[targetKey] || {};
-      const expiresAt = computeExpiryFromCredit(unit, amt);
+      const isAdminAcct = Boolean(existing.isAdmin);
+      const expiresAt = isAdminAcct ? null : computeExpiryFromCredit(unit, amt);
+
+      const duplicateKey = Object.keys(accountsMap).find(
+        k => k !== targetKey && k.toLowerCase() === uInput.toLowerCase()
+      );
+      if (duplicateKey) {
+        setAccountFeedback('That username is already in use.', true);
+        return;
+      }
 
       if (editingUserKey && editingUserKey !== uInput) {
         delete accountsMap[editingUserKey];
@@ -1578,11 +1595,20 @@
       accountsMap[uInput] = {
         username: uInput,
         password: pInput,
-        eaRtdbUrl: existing.eaRtdbUrl || DEFAULT_EA_DB_URL,
+        isAdmin: isAdminAcct,
+        eaRtdbUrl: cleanDbUrl(existing.eaRtdbUrl, ''),
         expiresAt,
         lastCredentialChangeAt: existing.lastCredentialChangeAt || 0,
         updatedAt: Date.now()
       };
+
+      if (isAdminAcct) {
+        adminAccountKey = uInput;
+      }
+      if (currentSessionUser === targetKey) {
+        currentSessionUser = uInput;
+        localStorage.setItem(STORAGE_KEYS.session, currentSessionUser);
+      }
 
       editingUserKey = null;
       document.getElementById('newAcctUsername').value = '';
@@ -1591,14 +1617,15 @@
 
       saveAccountsLocal();
       syncPrivilegedUI();
-      setAccountFeedback(`Account "${uInput}" saved (${unit === 'lifetime' ? 'Lifetime' : `${amt} ${unit}`}).`);
+      setAccountFeedback(`Account "${uInput}" saved with updated credentials.`);
       await pushAppState();
     }
 
     async function deleteManagedAccount(encodedUser) {
       if (!isAdminLoggedIn()) return;
       const uname = decodeURIComponent(encodedUser);
-      if (uname.toLowerCase() === ADMIN_USER) return;
+      const rec = accountsMap[uname];
+      if (!rec || rec.isAdmin) return;
       delete accountsMap[uname];
       if (currentSessionUser === uname) {
         signOutAccount();
@@ -1635,6 +1662,7 @@
       document.getElementById('loginPassword').value = '';
       loadUserWorkspace(currentSessionUser);
       syncPrivilegedUI();
+      renderAcct();
       setAccountFeedback(`Signed in as ${currentSessionUser}.`);
       await syncEaRealtimeState();
     }
@@ -1642,8 +1670,10 @@
     function signOutAccount() {
       currentSessionUser = null;
       editingUserKey = null;
+      eaConnectedLive = false;
       localStorage.removeItem(STORAGE_KEYS.session);
       syncPrivilegedUI();
+      renderAcct();
       setAccountFeedback('Signed out.');
     }
 
@@ -1688,14 +1718,29 @@
         delete accountsMap[oldUser];
         migrateUserDataKey(oldUser, newUser);
       }
+      if (updatedRecord.isAdmin) {
+        adminAccountKey = newUser;
+      }
       accountsMap[newUser] = updatedRecord;
       currentSessionUser = newUser;
       localStorage.setItem(STORAGE_KEYS.session, currentSessionUser);
 
       saveAccountsLocal();
       syncPrivilegedUI();
-      setAccountFeedback('Credentials updated without limits and synced.');
+      setAccountFeedback('Credentials updated and synced.');
       await pushAppState();
+    }
+
+    function emptyLiveAccountState() {
+      return {
+        balance: null,
+        floating: null,
+        openCount: null,
+        closedCount: null,
+        tf: null,
+        open: [],
+        closed: []
+      };
     }
 
     function defaultWorkspace() {
@@ -1711,27 +1756,22 @@
           learnedWeaknesses: []
         },
         historyItems: [],
-        acct: {
-          balance: 1000.00,
-          floating: 14.20,
-          open: [{ ticket: '88210', pair: 'XAUUSD', tf: 'M15', side: 'BUY', status: 'OPEN', pnl: '+14.20' }],
-          closed: [{ ticket: '88194', pair: 'EURUSD', tf: 'M30', side: 'SELL', status: 'VALID', pnl: '+26.50' }]
-        },
-        eaStatus: { dotClass: 'dot', text: 'EA: STANDBY', command: null }
+        acct: emptyLiveAccountState(),
+        eaStatus: { dotClass: 'dot', text: 'EA: UNLINKED' }
       };
     }
 
-    let userWorkspaces = JSON.parse(localStorage.getItem('cx_trazon_workspaces_v2') || '{}');
+    let userWorkspaces = JSON.parse(localStorage.getItem('cx_trazon_workspaces_v3') || '{}');
     let aiBrainDB = defaultWorkspace().aiBrainDB;
     let historyItems = [];
     let expandedHistoryId = null;
-    let acct = defaultWorkspace().acct;
+    let acct = emptyLiveAccountState();
 
     function migrateUserDataKey(oldKey, newKey) {
       if (userWorkspaces[oldKey]) {
         userWorkspaces[newKey] = userWorkspaces[oldKey];
         delete userWorkspaces[oldKey];
-        localStorage.setItem('cx_trazon_workspaces_v2', JSON.stringify(userWorkspaces));
+        localStorage.setItem('cx_trazon_workspaces_v3', JSON.stringify(userWorkspaces));
       }
     }
 
@@ -1740,10 +1780,14 @@
       aiBrainDB = ws.aiBrainDB || defaultWorkspace().aiBrainDB;
       historyItems = Array.isArray(ws.historyItems) ? ws.historyItems : [];
       expandedHistoryId = historyItems[0]?.id || null;
-      acct = ws.acct || defaultWorkspace().acct;
-      if (ws.eaStatus?.text) {
+      acct = ws.acct || emptyLiveAccountState();
+      const eaDb = getUserEaRtdbUrl();
+      if (eaDb && ws.eaStatus?.text) {
         document.getElementById('eaStatusDot').className = ws.eaStatus.dotClass || 'dot';
         document.getElementById('eaStatusText').textContent = ws.eaStatus.text;
+      } else {
+        document.getElementById('eaStatusDot').className = 'dot';
+        document.getElementById('eaStatusText').textContent = eaDb ? 'EA: WAITING' : 'EA: UNLINKED';
       }
       renderAIBrainBanner();
       renderHistory();
@@ -1758,14 +1802,13 @@
         acct,
         eaStatus: {
           dotClass: document.getElementById('eaStatusDot')?.className || 'dot',
-          text: document.getElementById('eaStatusText')?.textContent || 'EA: STANDBY'
+          text: document.getElementById('eaStatusText')?.textContent || 'EA: UNLINKED'
         },
         updatedAt: Date.now()
       };
-      localStorage.setItem('cx_trazon_workspaces_v2', JSON.stringify(userWorkspaces));
+      localStorage.setItem('cx_trazon_workspaces_v3', JSON.stringify(userWorkspaces));
     }
 
-    // App RTDB is only pushed/pulled for platform accounts & admin configuration
     async function pushAppState() {
       if (isApplyingRemoteSync) return;
       const base = cleanDbUrl(appRtdbUrl, DEFAULT_APP_DB_URL);
@@ -1805,10 +1848,17 @@
         localStorage.setItem(STORAGE_KEYS.lastSync, String(remoteTs));
 
         if (remote.accounts && typeof remote.accounts === 'object') {
-          accountsMap = { ...defaultAccountsMap(), ...remote.accounts };
-          accountsMap[ADMIN_USER].username = ADMIN_USER;
-          accountsMap[ADMIN_USER].password = ADMIN_PASS;
-          accountsMap[ADMIN_USER].expiresAt = null;
+          accountsMap = { ...remote.accounts };
+          const foundAdmin = findAdminKey(accountsMap);
+          if (!foundAdmin) {
+            accountsMap[DEFAULT_ADMIN_USER] = defaultAccountsMap()[DEFAULT_ADMIN_USER];
+            adminAccountKey = DEFAULT_ADMIN_USER;
+          } else {
+            accountsMap[foundAdmin].isAdmin = true;
+            accountsMap[foundAdmin].expiresAt = null;
+            accountsMap[foundAdmin].eaRtdbUrl = cleanDbUrl(accountsMap[foundAdmin].eaRtdbUrl, '');
+            adminAccountKey = foundAdmin;
+          }
           saveAccountsLocal();
         }
         syncPrivilegedUI();
@@ -1818,12 +1868,15 @@
       }
     }
 
-    // Separate per-user EA RTDB sync so each user's MT5 EA and controller stay independent
     async function syncEaRealtimeState(commandToPush = null) {
       const active = getActiveSessionAccount();
       if (!active) return;
       const eaDb = getUserEaRtdbUrl();
-      if (!eaDb) return;
+      if (!eaDb) {
+        eaConnectedLive = false;
+        renderAcct();
+        return;
+      }
 
       const userKey = encodeURIComponent(active.username);
       const userNodePath = `${eaDb}/trazonbot_users/${userKey}`;
@@ -1838,38 +1891,47 @@
         }
 
         const res = await fetch(`${userNodePath}.json`, { cache: 'no-store' });
-        if (!res.ok) return;
+        if (!res.ok) {
+          eaConnectedLive = false;
+          renderAcct();
+          return;
+        }
         const nodeData = await res.json();
-        if (!nodeData || typeof nodeData !== 'object') return;
+        if (!nodeData || typeof nodeData !== 'object') {
+          eaConnectedLive = false;
+          renderAcct();
+          return;
+        }
 
         const tel = nodeData.telemetry;
         if (tel && typeof tel === 'object') {
+          eaConnectedLive = true;
           const telTs = Number(tel.updatedAt || 0);
-          if (telTs > lastEaSyncAt) {
+          if (telTs >= lastEaSyncAt) {
             lastEaSyncAt = telTs;
-            if (typeof tel.balance === 'number') acct.balance = tel.balance;
-            if (typeof tel.floating === 'number') acct.floating = tel.floating;
-            if (typeof tel.openCount === 'number') {
-              while (acct.open.length < tel.openCount) {
-                acct.open.push({ ticket: String(90000 + acct.open.length + 1), pair: tel.symbol || 'XAUUSD', tf: tel.tf || 'M15', side: 'BUY', status: 'OPEN', pnl: '+0.00' });
-              }
-              if (acct.open.length > tel.openCount) acct.open = acct.open.slice(0, tel.openCount);
-              if (acct.open.length > 0) acct.open[0].pnl = `${acct.floating >= 0 ? '+' : ''}${acct.floating.toFixed(2)}`;
-            }
-            if (typeof tel.closedCount === 'number') {
-              while (acct.closed.length < tel.closedCount) {
-                acct.closed.push({ ticket: String(89000 + acct.closed.length + 1), pair: tel.symbol || 'XAUUSD', tf: tel.tf || 'M15', side: 'SELL', status: 'CLOSED', pnl: '+0.00' });
-              }
-            }
+            acct.balance = typeof tel.balance === 'number' ? tel.balance : null;
+            acct.floating = typeof tel.floating === 'number' ? tel.floating : null;
+            acct.openCount = typeof tel.openCount === 'number' ? tel.openCount : (Array.isArray(tel.openTrades) ? tel.openTrades.length : null);
+            acct.closedCount = typeof tel.closedCount === 'number' ? tel.closedCount : (Array.isArray(tel.closedTrades) ? tel.closedTrades.length : null);
+            acct.tf = tel.tf ? String(tel.tf) : null;
+            acct.open = Array.isArray(tel.openTrades) ? tel.openTrades : [];
+            acct.closed = Array.isArray(tel.closedTrades) ? tel.closedTrades : [];
+
             if (tel.statusText) {
               document.getElementById('eaStatusText').textContent = tel.statusText;
-              document.getElementById('eaStatusDot').className = tel.dotClass || 'dot';
+              document.getElementById('eaStatusDot').className = tel.dotClass || 'dot running';
             }
             persistCurrentWorkspaceLocal();
             renderAcct();
           }
+        } else {
+          eaConnectedLive = false;
+          renderAcct();
         }
-      } catch (_) {}
+      } catch (_) {
+        eaConnectedLive = false;
+        renderAcct();
+      }
     }
 
     function saveAIBrainDB() {
@@ -1959,7 +2021,9 @@
       const tf = chosenTF || (pair === 'XAUUSD' || pair === 'BTCUSD' || pair === 'ETHUSD' ? 'M15' : 'M30');
       document.getElementById('headerEntryTF').textContent = `TF: ${tf}`;
       document.getElementById('eaSelectedTFBadge').textContent = `TF: ${tf}`;
-      document.getElementById('eaControllerTF').textContent = tf;
+      if (eaConnectedLive && acct.tf) {
+        document.getElementById('eaControllerTF').textContent = acct.tf;
+      }
       return tf;
     }
 
@@ -2977,52 +3041,95 @@
     }
 
     function renderAcct() {
-      document.getElementById('accBalance').textContent = `$${acct.balance.toFixed(2)}`;
-      document.getElementById('accOpenCount').textContent = String(acct.open.length);
-      document.getElementById('accClosedCount').textContent = String(acct.closed.length);
+      const linkBadge = document.getElementById('eaLiveLinkBadge');
+      const balEl = document.getElementById('accBalance');
+      const openEl = document.getElementById('accOpenCount');
+      const closedEl = document.getElementById('accClosedCount');
+      const tfEl = document.getElementById('eaControllerTF');
       const fEl = document.getElementById('accFloatingPnL');
-      fEl.textContent = `${acct.floating >= 0 ? '+' : ''}$${acct.floating.toFixed(2)}`;
-      fEl.className = 'metric-val ' + (acct.floating >= 0 ? 'bull-text' : 'bear-text');
-
       const tb = document.getElementById('eaTradesBody');
+
+      const hasEaDb = Boolean(getUserEaRtdbUrl());
+      if (!hasEaDb || !eaConnectedLive) {
+        if (linkBadge) {
+          linkBadge.textContent = hasEaDb ? 'WAITING FOR MT5 / EA' : 'EA DB NOT SAVED';
+          linkBadge.style.color = 'var(--warn)';
+        }
+        balEl.textContent = '--';
+        balEl.className = 'metric-val';
+        openEl.textContent = '--';
+        openEl.className = 'metric-val';
+        closedEl.textContent = '--';
+        closedEl.className = 'metric-val';
+        tfEl.textContent = '--';
+        fEl.textContent = '--';
+        fEl.className = 'metric-val';
+        if (tb) {
+          tb.innerHTML = `<tr><td colspan="5" style="color:var(--muted);text-align:center;">${hasEaDb ? 'Waiting for live MT5 telemetry...' : 'Save your EA Realtime Database URL under Account to receive live MT5 results.'}</td></tr>`;
+        }
+        return;
+      }
+
+      if (linkBadge) {
+        linkBadge.textContent = 'LIVE MT5';
+        linkBadge.style.color = 'var(--bull)';
+      }
+
+      balEl.textContent = typeof acct.balance === 'number' ? `$${acct.balance.toFixed(2)}` : '--';
+      balEl.className = 'metric-val ' + (typeof acct.balance === 'number' ? 'bull-text' : '');
+
+      const openDisplay = typeof acct.openCount === 'number' ? acct.openCount : (Array.isArray(acct.open) ? acct.open.length : null);
+      openEl.textContent = openDisplay !== null ? String(openDisplay) : '--';
+      openEl.className = 'metric-val ' + (openDisplay !== null ? 'warn-text' : '');
+
+      const closedDisplay = typeof acct.closedCount === 'number' ? acct.closedCount : (Array.isArray(acct.closed) ? acct.closed.length : null);
+      closedEl.textContent = closedDisplay !== null ? String(closedDisplay) : '--';
+      closedEl.className = 'metric-val ' + (closedDisplay !== null ? 'accent-text' : '');
+
+      tfEl.textContent = acct.tf ? String(acct.tf) : '--';
+
+      if (typeof acct.floating === 'number') {
+        fEl.textContent = `${acct.floating >= 0 ? '+' : ''}$${acct.floating.toFixed(2)}`;
+        fEl.className = 'metric-val ' + (acct.floating >= 0 ? 'bull-text' : 'bear-text');
+      } else {
+        fEl.textContent = '--';
+        fEl.className = 'metric-val';
+      }
+
+      const rows = [...(acct.open || []), ...(acct.closed || [])].slice(0, 15);
       tb.innerHTML = '';
-      [...acct.open, ...acct.closed].slice(0, 10).forEach(t => {
-        const p = parseFloat(t.pnl);
+      if (!rows.length) {
+        tb.innerHTML = '<tr><td colspan="5" style="color:var(--muted);text-align:center;">No live trades reported by MT5 yet.</td></tr>';
+        return;
+      }
+
+      rows.forEach(t => {
+        const rawPnl = t.pnl;
+        const p = parseFloat(rawPnl);
+        const hasNum = !Number.isNaN(p);
+        const pnlText = hasNum ? `${p >= 0 && !String(rawPnl).startsWith('+') ? '+' : ''}${p.toFixed(2)}` : String(rawPnl ?? '--');
         tb.innerHTML += `
           <tr>
-            <td>#${t.ticket}</td>
-            <td>${t.pair} <span class="accent-text">[${t.tf}]</span></td>
-            <td>${t.side}</td>
-            <td>${t.status}</td>
-            <td class="${p >= 0 ? 'bull-text' : 'bear-text'}"><strong>${t.pnl}</strong></td>
+            <td>#${escapeHtml(t.ticket ?? '--')}</td>
+            <td>${escapeHtml(t.pair ?? '--')} <span class="accent-text">[${escapeHtml(t.tf ?? '--')}]</span></td>
+            <td>${escapeHtml(t.side ?? '--')}</td>
+            <td>${escapeHtml(t.status ?? '--')}</td>
+            <td class="${hasNum ? (p >= 0 ? 'bull-text' : 'bear-text') : ''}"><strong>${escapeHtml(pnlText)}</strong></td>
           </tr>
         `;
       });
     }
 
-    setInterval(() => {
-      if (!getActiveSessionAccount()) return;
-      if (acct.open.length > 0) {
-        acct.floating = parseFloat((acct.floating + (Math.random() - 0.45) * 6.0).toFixed(2));
-        acct.open[0].pnl = `${acct.floating >= 0 ? '+' : ''}${acct.floating.toFixed(2)}`;
-        persistCurrentWorkspaceLocal();
-        renderAcct();
-      }
-    }, 3500);
-
     async function sendEACommand(cmd) {
       if (!requireAuthorizedAction('send EA commands')) return;
-      if (cmd === 'FORCE_CLOSE_ALL') {
-        const closed = acct.open.map(o => ({ ...o, status: 'FORCE CLOSED' }));
-        acct.balance = parseFloat((acct.balance + acct.floating).toFixed(2));
-        acct.floating = 0;
-        acct.closed = [...closed, ...acct.closed];
-        acct.open = [];
-        renderAcct();
+      if (!getUserEaRtdbUrl()) {
+        setAccountFeedback('No EA Realtime Database URL is saved yet. Add one under Account first.', true);
+        logEA(`Blocked <strong>${cmd}</strong>: no EA Realtime Database saved.`);
+        return;
       }
 
       applyEAStatusUI(cmd);
-      logEA(`Command: <strong>${cmd}</strong>`);
+      logEA(`Command sent to EA DB: <strong>${cmd}</strong>`);
       persistCurrentWorkspaceLocal();
       await syncEaRealtimeState(cmd);
     }
@@ -3043,7 +3150,7 @@
       pullAppState();
       syncEaRealtimeState();
     }, 3500);
-    logEA('CX Trazon bot initialized.');
+    logEA('CX Trazon bot initialized (live MT5 telemetry mode).');
   </script>
 </body>
 </html>
