@@ -1540,7 +1540,6 @@
     let lastCloudSyncAt = Number(localStorage.getItem(STORAGE_KEYS.lastSync) || 0);
     let lastEaSyncAt = 0;
     let eaConnectedLive = false;
-    let eaSyncFailCount = 0;
     let isApplyingRemoteSync = false;
 
     function isAdminLoggedIn() {
@@ -1609,7 +1608,6 @@
 
       if (!cleaned) {
         eaConnectedLive = false;
-        eaSyncFailCount = 0;
         setAccountFeedback(`EA Realtime Database cleared for ${active.username}.`);
         logEA('EA DB endpoint cleared (unlinked).');
         renderAcct();
@@ -1840,7 +1838,6 @@
       currentSessionUser = null;
       editingUserKey = null;
       eaConnectedLive = false;
-      eaSyncFailCount = 0;
       localStorage.removeItem(STORAGE_KEYS.session);
       profitTargetState = defaultProfitTargetState();
       syncProfitTargetUI();
@@ -2212,6 +2209,8 @@
       }
     }
 
+    let eaSyncFailCount = 0;
+
     async function syncEaRealtimeState(commandToPush = null) {
       const active = getActiveSessionAccount();
       if (!active) return;
@@ -2238,19 +2237,19 @@
         const res = await fetch(`${userNodePath}.json`, { cache: 'no-store' });
         if (!res.ok) {
           eaSyncFailCount++;
-          if (eaSyncFailCount >= 3) {
+          if (eaSyncFailCount >= 4 && typeof acct.balance !== 'number') {
             eaConnectedLive = false;
-            renderAcct();
           }
+          renderAcct();
           return;
         }
         const nodeData = await res.json();
         if (!nodeData || typeof nodeData !== 'object') {
           eaSyncFailCount++;
-          if (eaSyncFailCount >= 3) {
+          if (eaSyncFailCount >= 4 && typeof acct.balance !== 'number') {
             eaConnectedLive = false;
-            renderAcct();
           }
+          renderAcct();
           return;
         }
 
@@ -2271,15 +2270,23 @@
           eaSyncFailCount = 0;
           eaConnectedLive = true;
           const telTs = Number(tel.updatedAt || 0);
-          if (telTs >= lastEaSyncAt || Math.abs(telTs - lastEaSyncAt) < 60000) {
+          if (telTs >= lastEaSyncAt || Math.abs(telTs - lastEaSyncAt) < 120000) {
             if (telTs > lastEaSyncAt) lastEaSyncAt = telTs;
-            acct.balance = typeof tel.balance === 'number' ? tel.balance : acct.balance;
-            acct.floating = typeof tel.floating === 'number' ? tel.floating : acct.floating;
-            acct.openCount = typeof tel.openCount === 'number' ? tel.openCount : (Array.isArray(tel.openTrades) ? tel.openTrades.length : acct.openCount);
-            acct.closedCount = typeof tel.closedCount === 'number' ? tel.closedCount : (Array.isArray(tel.closedTrades) ? tel.closedTrades.length : acct.closedCount);
-            acct.tf = tel.tf ? String(tel.tf) : acct.tf;
-            acct.open = Array.isArray(tel.openTrades) ? tel.openTrades : [];
-            acct.closed = Array.isArray(tel.closedTrades) ? tel.closedTrades : [];
+            if (typeof tel.balance === 'number') acct.balance = tel.balance;
+            if (typeof tel.floating === 'number') acct.floating = tel.floating;
+            if (typeof tel.openCount === 'number') {
+              acct.openCount = tel.openCount;
+            } else if (Array.isArray(tel.openTrades)) {
+              acct.openCount = tel.openTrades.length;
+            }
+            if (typeof tel.closedCount === 'number') {
+              acct.closedCount = tel.closedCount;
+            } else if (Array.isArray(tel.closedTrades)) {
+              acct.closedCount = tel.closedTrades.length;
+            }
+            if (tel.tf) acct.tf = String(tel.tf);
+            if (Array.isArray(tel.openTrades)) acct.open = tel.openTrades;
+            if (Array.isArray(tel.closedTrades)) acct.closed = tel.closedTrades;
 
             if (tel.statusText && !profitTargetState.hit) {
               document.getElementById('eaStatusText').textContent = tel.statusText;
@@ -2291,17 +2298,11 @@
           }
         } else {
           eaSyncFailCount++;
-          if (eaSyncFailCount >= 3) {
-            eaConnectedLive = false;
-            renderAcct();
-          }
+          renderAcct();
         }
       } catch (_) {
         eaSyncFailCount++;
-        if (eaSyncFailCount >= 3) {
-          eaConnectedLive = false;
-          renderAcct();
-        }
+        renderAcct();
       }
     }
 
@@ -3661,7 +3662,14 @@
       const tb = document.getElementById('eaTradesBody');
 
       const hasEaDb = Boolean(getUserEaRtdbUrl());
-      if (!hasEaDb || !eaConnectedLive) {
+      const hasCachedTelemetry = hasEaDb && (
+        eaConnectedLive ||
+        typeof acct.balance === 'number' ||
+        (Array.isArray(acct.open) && acct.open.length > 0) ||
+        (Array.isArray(acct.closed) && acct.closed.length > 0)
+      );
+
+      if (!hasEaDb || !hasCachedTelemetry) {
         if (linkBadge) {
           linkBadge.textContent = hasEaDb ? 'WAITING FOR MT5 / EA' : 'EA DB NOT SAVED';
           linkBadge.style.color = 'var(--warn)';
@@ -3683,20 +3691,20 @@
       }
 
       if (linkBadge) {
-        linkBadge.textContent = 'LIVE MT5';
-        linkBadge.style.color = 'var(--bull)';
+        linkBadge.textContent = eaSyncFailCount >= 3 ? 'LIVE MT5 (RETRYING)' : 'LIVE MT5';
+        linkBadge.style.color = eaSyncFailCount >= 3 ? 'var(--warn)' : 'var(--bull)';
       }
 
       balEl.textContent = typeof acct.balance === 'number' ? `$${acct.balance.toFixed(2)}` : '--';
       balEl.className = 'metric-val ' + (typeof acct.balance === 'number' ? 'bull-text' : '');
 
-      const openDisplay = typeof acct.openCount === 'number' ? acct.openCount : (Array.isArray(acct.open) ? acct.open.length : null);
-      openEl.textContent = openDisplay !== null ? String(openDisplay) : '--';
-      openEl.className = 'metric-val ' + (openDisplay !== null ? 'warn-text' : '');
+      const openDisplay = typeof acct.openCount === 'number' ? acct.openCount : (Array.isArray(acct.open) ? acct.open.length : 0);
+      openEl.textContent = String(openDisplay);
+      openEl.className = 'metric-val warn-text';
 
-      const closedDisplay = typeof acct.closedCount === 'number' ? acct.closedCount : (Array.isArray(acct.closed) ? acct.closed.length : null);
-      closedEl.textContent = closedDisplay !== null ? String(closedDisplay) : '--';
-      closedEl.className = 'metric-val ' + (closedDisplay !== null ? 'accent-text' : '');
+      const closedDisplay = typeof acct.closedCount === 'number' ? acct.closedCount : (Array.isArray(acct.closed) ? acct.closed.length : 0);
+      closedEl.textContent = String(closedDisplay);
+      closedEl.className = 'metric-val accent-text';
 
       tfEl.textContent = acct.tf ? String(acct.tf) : '--';
 
@@ -3711,7 +3719,7 @@
       const rows = [...(acct.open || []), ...(acct.closed || [])].slice(0, 15);
       tb.innerHTML = '';
       if (!rows.length) {
-        tb.innerHTML = '<tr><td colspan="5" style="color:var(--muted);text-align:center;">No live trades reported by MT5 yet.</td></tr>';
+        tb.innerHTML = '<tr><td colspan="5" style="color:var(--muted);text-align:center;">No trades recorded yet on this account.</td></tr>';
         syncProfitTargetUI();
         return;
       }
