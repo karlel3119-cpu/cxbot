@@ -1540,6 +1540,7 @@
     let lastCloudSyncAt = Number(localStorage.getItem(STORAGE_KEYS.lastSync) || 0);
     let lastEaSyncAt = 0;
     let eaConnectedLive = false;
+    let eaSyncFailCount = 0;
     let isApplyingRemoteSync = false;
 
     function isAdminLoggedIn() {
@@ -1608,6 +1609,7 @@
 
       if (!cleaned) {
         eaConnectedLive = false;
+        eaSyncFailCount = 0;
         setAccountFeedback(`EA Realtime Database cleared for ${active.username}.`);
         logEA('EA DB endpoint cleared (unlinked).');
         renderAcct();
@@ -1838,6 +1840,7 @@
       currentSessionUser = null;
       editingUserKey = null;
       eaConnectedLive = false;
+      eaSyncFailCount = 0;
       localStorage.removeItem(STORAGE_KEYS.session);
       profitTargetState = defaultProfitTargetState();
       syncProfitTargetUI();
@@ -2215,6 +2218,7 @@
       const eaDb = getUserEaRtdbUrl();
       if (!eaDb) {
         eaConnectedLive = false;
+        eaSyncFailCount = 0;
         renderAcct();
         return;
       }
@@ -2233,28 +2237,47 @@
 
         const res = await fetch(`${userNodePath}.json`, { cache: 'no-store' });
         if (!res.ok) {
-          eaConnectedLive = false;
-          renderAcct();
+          eaSyncFailCount++;
+          if (eaSyncFailCount >= 3) {
+            eaConnectedLive = false;
+            renderAcct();
+          }
           return;
         }
         const nodeData = await res.json();
         if (!nodeData || typeof nodeData !== 'object') {
-          eaConnectedLive = false;
-          renderAcct();
+          eaSyncFailCount++;
+          if (eaSyncFailCount >= 3) {
+            eaConnectedLive = false;
+            renderAcct();
+          }
           return;
+        }
+
+        if (nodeData.profit_target && typeof nodeData.profit_target === 'object') {
+          const rpt = nodeData.profit_target;
+          if (rpt.hit === true && !profitTargetState.hit) {
+            profitTargetState.hit = true;
+            profitTargetState.hitAt = rpt.hitAt || Date.now();
+            document.getElementById('eaStatusDot').className = 'dot stopped';
+            document.getElementById('eaStatusText').textContent = 'EA: PROFIT TARGET HIT';
+            persistCurrentWorkspaceLocal();
+            syncProfitTargetUI();
+          }
         }
 
         const tel = nodeData.telemetry;
         if (tel && typeof tel === 'object') {
+          eaSyncFailCount = 0;
           eaConnectedLive = true;
           const telTs = Number(tel.updatedAt || 0);
-          if (telTs >= lastEaSyncAt) {
-            lastEaSyncAt = telTs;
-            acct.balance = typeof tel.balance === 'number' ? tel.balance : null;
-            acct.floating = typeof tel.floating === 'number' ? tel.floating : null;
-            acct.openCount = typeof tel.openCount === 'number' ? tel.openCount : (Array.isArray(tel.openTrades) ? tel.openTrades.length : null);
-            acct.closedCount = typeof tel.closedCount === 'number' ? tel.closedCount : (Array.isArray(tel.closedTrades) ? tel.closedTrades.length : null);
-            acct.tf = tel.tf ? String(tel.tf) : null;
+          if (telTs >= lastEaSyncAt || Math.abs(telTs - lastEaSyncAt) < 60000) {
+            if (telTs > lastEaSyncAt) lastEaSyncAt = telTs;
+            acct.balance = typeof tel.balance === 'number' ? tel.balance : acct.balance;
+            acct.floating = typeof tel.floating === 'number' ? tel.floating : acct.floating;
+            acct.openCount = typeof tel.openCount === 'number' ? tel.openCount : (Array.isArray(tel.openTrades) ? tel.openTrades.length : acct.openCount);
+            acct.closedCount = typeof tel.closedCount === 'number' ? tel.closedCount : (Array.isArray(tel.closedTrades) ? tel.closedTrades.length : acct.closedCount);
+            acct.tf = tel.tf ? String(tel.tf) : acct.tf;
             acct.open = Array.isArray(tel.openTrades) ? tel.openTrades : [];
             acct.closed = Array.isArray(tel.closedTrades) ? tel.closedTrades : [];
 
@@ -2267,12 +2290,18 @@
             evaluateProfitTargetAutoStop();
           }
         } else {
+          eaSyncFailCount++;
+          if (eaSyncFailCount >= 3) {
+            eaConnectedLive = false;
+            renderAcct();
+          }
+        }
+      } catch (_) {
+        eaSyncFailCount++;
+        if (eaSyncFailCount >= 3) {
           eaConnectedLive = false;
           renderAcct();
         }
-      } catch (_) {
-        eaConnectedLive = false;
-        renderAcct();
       }
     }
 
@@ -2379,7 +2408,6 @@
       return map[baseTF] || { scalpTF: 'M5 / M15', swingTF: 'H1 / H4' };
     }
 
-    /* --- Real Market Data Fetcher for Present Charts --- */
     async function fetchLiveMarketContext(pair, tfLabel = 'M30') {
       const p = normalizeMajorPair(pair);
       const intervalMap = { M15: '15m', M30: '30m', H1: '1h', H4: '4h' };
@@ -2483,7 +2511,6 @@
       };
     }
 
-    /* --- Strict Chart vs. Non-Chart Image Detector --- */
     function isLikelyChartImage(canvasEl) {
       const w = canvasEl.width;
       const h = canvasEl.height;
@@ -2502,7 +2529,6 @@
         let highSatSamples = 0;
         let bgMatchSamples = 0;
 
-        // Sample background luminance from top-left and center-bottom margins
         const cornerIdx = 0;
         const cornerLum = 0.299 * data[cornerIdx] + 0.587 * data[cornerIdx + 1] + 0.114 * data[cornerIdx + 2];
 
@@ -2526,7 +2552,6 @@
         const bgRatio = bgMatchSamples / Math.max(1, totalSamples);
         const highSatRatio = highSatSamples / Math.max(1, totalSamples);
 
-        // Reject solid/blank/minimal screens
         if (bgRatio > 0.90) {
           return {
             isChart: false,
@@ -2534,7 +2559,6 @@
           };
         }
 
-        // Reject natural photos / camera snapshots with heavy colorful clutter
         if (highSatRatio > 0.34) {
           return {
             isChart: false,
@@ -2542,7 +2566,6 @@
           };
         }
 
-        // Check chart pane for vertical candle/wick columns and price-level continuity
         const yTop = Math.floor(h * 0.08);
         const yBot = Math.floor(h * 0.84);
         const xLeft = Math.floor(w * 0.06);
@@ -2563,7 +2586,6 @@
             const r = data[idx], g = data[idx + 1], b = data[idx + 2];
             const lum = 0.299 * r + 0.587 * g + 0.114 * b;
             const sat = Math.max(r, g, b) - Math.min(r, g, b);
-            // Candle bodies/wicks or colored chart bars
             const isCandleMark = (sat > 35 && (g > r + 15 || r > g + 15 || b > 140)) || (Math.abs(lum - cornerLum) > 48);
             if (isCandleMark) {
               hitCount++;
@@ -2578,7 +2600,6 @@
           }
         }
 
-        // File explorers / OS windows have dense horizontal text/icon rows across full width
         let denseHorizontalTextRows = 0;
         const rowCheckStart = Math.floor(h * 0.14);
         const rowCheckEnd = Math.floor(h * 0.86);
@@ -2779,8 +2800,6 @@
       const isHistorical = Boolean(opts.isHistorical);
       const imgGeom = opts.imgGeom || null;
 
-      // For present charts: rely strictly on real market data from liveCtx
-      // For old/historical charts: derive reference & range from the chart image's own candle geometry
       let spot;
       let ctxSource;
       let isConsolidating;
@@ -2789,7 +2808,7 @@
       if (isHistorical) {
         const imgSpanPct = imgGeom ? Math.min(0.06, Math.max(0.008, imgGeom.totalRange * 0.045)) : 0.018;
         const relPos = imgGeom ? Math.min(0.9, Math.max(0.1, imgGeom.lastRelPos)) : 0.5;
-        spot = 100 + relPos * 20; // Chart-relative price scale derived from image geometry
+        spot = 100 + relPos * 20;
         ctxSource = 'Chart Image Data (Historical Candles)';
         isConsolidating = imgGeom ? imgGeom.isConsolidating : false;
         isBull = imgGeom ? imgGeom.isBull : true;
@@ -3261,7 +3280,6 @@
         return;
       }
 
-      // Always re-verify before scanning so non-chart images are never scanned
       const check = isLikelyChartImage(capCanvas);
       currentImageIsChart = check.isChart;
       if (!check.isChart) {
@@ -3369,7 +3387,6 @@
         capCtx.rect(0, paneTop, w, paneH);
         capCtx.clip();
 
-        // Draw direction/breakout arrows ONLY when the market has no direction yet (consolidating)
         if (data.isConsolidating) {
           capCtx.save();
           capCtx.lineWidth = 2.6;
