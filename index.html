@@ -328,6 +328,64 @@
       border-color: rgba(59, 130, 246, 0.4);
     }
 
+    .mode-selector-box {
+      margin-top: 12px;
+      padding: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .mode-radio-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    @media (max-width: 540px) {
+      .mode-radio-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    .mode-radio-option {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+
+    .mode-radio-option.selected {
+      border-color: var(--accent);
+      background: rgba(0, 229, 168, 0.08);
+    }
+
+    .mode-radio-option input[type="radio"] {
+      width: 16px;
+      height: 16px;
+      margin-top: 2px;
+      accent-color: var(--accent);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .mode-radio-title {
+      font-weight: 700;
+      font-size: 0.85rem;
+      color: var(--text);
+    }
+
+    .mode-radio-desc {
+      font-size: 0.73rem;
+      color: var(--muted);
+      margin-top: 2px;
+      line-height: 1.35;
+    }
+
     .selector-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -879,11 +937,11 @@
       <span>›</span>
     </button>
     <button class="side-nav-btn" data-page="page-capture" onclick="selectPageFromDrawer('page-capture')">
-      <span>3. Capture & Upload</span>
+      <span>3. Capture &amp; Upload</span>
       <span>›</span>
     </button>
     <button class="side-nav-btn" data-page="page-history" onclick="selectPageFromDrawer('page-history')">
-      <span>4. Scan History & Monitor</span>
+      <span>4. Scan History &amp; Monitor</span>
       <span>›</span>
     </button>
     <button class="side-nav-btn" data-page="page-account" onclick="selectPageFromDrawer('page-account')">
@@ -924,6 +982,33 @@
         <button class="action-btn force-close span-2" onclick="sendEACommand('FORCE_CLOSE_ALL')">
           FORCE CLOSE ALL TRADES
         </button>
+      </div>
+
+      <div class="mode-selector-box">
+        <div class="card-title" style="margin-bottom:4px;">
+          <span>Execution Mode</span>
+          <span id="activeModeBadge" class="tag tag-valid">STRICT TRADE</span>
+        </div>
+        <div style="font-size:0.75rem;color:var(--muted);">
+          Choose <strong>Strict trade</strong> for high-confluence entries + floating profit protection (no early loss cuts), or <strong>Force trade</strong> to trade as before.
+        </div>
+        <div class="mode-radio-grid">
+          <label id="optStrictMode" class="mode-radio-option selected" for="radioStrictTrade">
+            <input type="radio" id="radioStrictTrade" name="eaExecutionMode" value="STRICT" checked onchange="onBotModeRadioChange('STRICT')" />
+            <div>
+              <div class="mode-radio-title">Strict trade</div>
+              <div class="mode-radio-desc">High-grade entries, floating profit protection &amp; holds to SL/target without early loss cuts.</div>
+            </div>
+          </label>
+
+          <label id="optForceMode" class="mode-radio-option" for="radioForceTrade">
+            <input type="radio" id="radioForceTrade" name="eaExecutionMode" value="FORCE" onchange="onBotModeRadioChange('FORCE')" />
+            <div>
+              <div class="mode-radio-title">Force trade</div>
+              <div class="mode-radio-desc">Classic v3 execution behavior as the bot traded before this update.</div>
+            </div>
+          </label>
+        </div>
       </div>
 
       <div id="profitTargetBox" class="profit-target-box">
@@ -978,14 +1063,14 @@
           <div id="eaControllerTF" class="metric-val accent-text">--</div>
         </div>
         <div class="metric-box">
-          <div class="metric-label">Total Floating P&L (All Pairs)</div>
+          <div class="metric-label">Total Floating P&amp;L (All Pairs)</div>
           <div id="accFloatingPnL" class="metric-val">--</div>
         </div>
       </div>
 
       <div class="profit-target-box" style="margin-top:12px;">
         <div class="card-title" style="margin-bottom:6px;">
-          <span>Active Instruments & Market Structure</span>
+          <span>Active Instruments &amp; Market Structure</span>
           <span id="eaActivePairsBadge" class="tag tag-nosetup">0 PAIRS</span>
         </div>
         <div class="trades-table-wrap" style="margin-top:6px;max-height:175px;">
@@ -994,7 +1079,7 @@
               <tr>
                 <th>Instrument</th>
                 <th>Market Regime</th>
-                <th>Structure & S/R Levels</th>
+                <th>Structure &amp; S/R Levels</th>
                 <th>Open</th>
               </tr>
             </thead>
@@ -1013,7 +1098,7 @@
               <th>Pair / TF</th>
               <th>Side</th>
               <th>Status</th>
-              <th>P&L</th>
+              <th>P&amp;L</th>
             </tr>
           </thead>
           <tbody id="eaTradesBody"></tbody>
@@ -1063,7 +1148,7 @@
             <option value="Scalping">Scalping</option>
             <option value="Swing Trading">Swing Trading</option>
             <option value="Smart Money (ICT)">Smart Money (ICT)</option>
-            <option value="Support & Resistance">Support & Resistance</option>
+            <option value="Support & Resistance">Support &amp; Resistance</option>
           </select>
         </div>
       </div>
@@ -1082,17 +1167,17 @@
 
     <div class="card">
       <div class="card-title">
-        <span>Live Scan Output (Scalping & Swing)</span>
+        <span>Live Scan Output (Scalping &amp; Swing)</span>
         <span id="liveConfBadge" style="font-size:0.78rem;color:var(--accent);">--</span>
       </div>
 
       <div class="metrics-grid">
         <div class="metric-box">
-          <div class="metric-label">Market State & Direction</div>
+          <div class="metric-label">Market State &amp; Direction</div>
           <div id="liveDirOut" class="metric-val">--</div>
         </div>
         <div class="metric-box">
-          <div class="metric-label">Key Levels & Spot</div>
+          <div class="metric-label">Key Levels &amp; Spot</div>
           <div id="liveLevelsOut" class="metric-val" style="font-size:0.84rem;">--</div>
         </div>
       </div>
@@ -1109,7 +1194,7 @@
       </div>
 
       <div class="narrative-box">
-        <div class="narrative-label">Why, What & When (Decision & Trigger Conditions)</div>
+        <div class="narrative-label">Why, What &amp; When (Decision &amp; Trigger Conditions)</div>
         <div id="liveWhyOut">--</div>
         <div id="liveScenarioWrap" class="scenario-grid" style="display:none;"></div>
       </div>
@@ -1125,7 +1210,7 @@
   <section id="page-capture" class="page two-col">
     <div class="card">
       <div class="card-title">
-        <span>Capture & Upload Chart</span>
+        <span>Capture &amp; Upload Chart</span>
         <span id="capSourceBadge" style="font-size:0.78rem;color:var(--accent);">No Chart</span>
       </div>
 
@@ -1156,8 +1241,8 @@
           <label for="capStrategy">Structure Focus</label>
           <select id="capStrategy">
             <option value="Auto Structure" selected>Auto Structure</option>
-            <option value="Support, Resistance & Swings">Support, Resistance & Swings</option>
-            <option value="BOS, CHoCH & Trend">BOS, CHoCH & Trend</option>
+            <option value="Support, Resistance & Swings">Support, Resistance &amp; Swings</option>
+            <option value="BOS, CHoCH & Trend">BOS, CHoCH &amp; Trend</option>
             <option value="Full Structure Overlay">Full Structure Overlay</option>
           </select>
         </div>
@@ -1192,13 +1277,13 @@
       </div>
 
       <div id="capCountdownBanner" class="countdown-banner">
-        <span id="capCountdownStage">Detecting candle pane & analyzing structure...</span>
+        <span id="capCountdownStage">Detecting candle pane &amp; analyzing structure...</span>
         <span id="capCountdownTimer">14s</span>
       </div>
 
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
         <button id="capScanBtn" class="action-btn primary" style="flex:1;min-width:180px;padding:11px;" onclick="startTimedCaptureScan()">
-          Scan Chart & Draw Major Levels
+          Scan Chart &amp; Draw Major Levels
         </button>
         <button id="capDownloadBtn" class="action-btn secondary-accent" style="padding:11px 15px;" onclick="downloadAnnotatedChart()">
           Download Chart
@@ -1215,7 +1300,7 @@
 
     <div class="card">
       <div class="card-title">
-        <span>Scalping & Swing Plan</span>
+        <span>Scalping &amp; Swing Plan</span>
         <span id="capDirBadge" style="font-size:0.78rem;color:var(--accent);">--</span>
       </div>
 
@@ -1231,7 +1316,7 @@
       </div>
 
       <div class="narrative-box">
-        <div class="narrative-label">Why, What & When (Decision & Trigger Conditions)</div>
+        <div class="narrative-label">Why, What &amp; When (Decision &amp; Trigger Conditions)</div>
         <div id="capWhyPlan">--</div>
         <div id="capScenarioWrap" class="scenario-grid" style="display:none;"></div>
       </div>
@@ -1247,16 +1332,16 @@
   <section id="page-history" class="page single-col">
     <div class="card">
       <div class="card-title">
-        <span>Scan History & AI Self-Learning Monitor</span>
+        <span>Scan History &amp; AI Self-Learning Monitor</span>
         <button class="action-btn mini-del" onclick="clearAllHistory()">Delete All</button>
       </div>
 
       <div id="aiLearningStatus" class="ai-brain-banner">
-        <strong>AI Calibration Database:</strong> Active • Monitoring Scalping & Swing entries independently for VALID / INVALID outcomes.
+        <strong>AI Calibration Database:</strong> Active • Monitoring Scalping &amp; Swing entries independently for VALID / INVALID outcomes.
       </div>
 
       <div id="scanHistoryList" class="history-list">
-        <div class="placeholder-msg">No scans recorded yet. Open the menu to run a scan on Live Scanner or Capture & Upload.</div>
+        <div class="placeholder-msg">No scans recorded yet. Open the menu to run a scan on Live Scanner or Capture &amp; Upload.</div>
       </div>
     </div>
   </section>
@@ -1265,7 +1350,7 @@
   <section id="page-account" class="page two-col">
     <div class="card">
       <div class="card-title">
-        <span>Account Sign-In & Profile Settings</span>
+        <span>Account Sign-In &amp; Profile Settings</span>
         <span id="sessionAccessBadge" style="font-size:0.78rem;color:var(--warn);">Signed Out</span>
       </div>
 
@@ -1293,7 +1378,7 @@
         </div>
 
         <div class="card-title" style="margin-top:8px;">
-          <span>Update Username & Password</span>
+          <span>Update Username &amp; Password</span>
         </div>
         <div class="two-input-grid">
           <div class="field-group">
@@ -1345,7 +1430,7 @@
 
     <div class="card">
       <div class="card-title">
-        <span>Account Directory & Access Duration</span>
+        <span>Account Directory &amp; Access Duration</span>
         <span id="directoryCountBadge" style="font-size:0.78rem;color:var(--accent);">--</span>
       </div>
 
@@ -1959,6 +2044,7 @@
         historyItems: [],
         acct: emptyLiveAccountState(),
         profitTarget: defaultProfitTargetState(),
+        botMode: 'STRICT',
         eaStatus: { dotClass: 'dot', text: 'EA: UNLINKED' }
       };
     }
@@ -1969,6 +2055,55 @@
     let expandedHistoryId = null;
     let acct = emptyLiveAccountState();
     let profitTargetState = defaultProfitTargetState();
+    let currentBotMode = 'STRICT';
+
+    function syncBotModeUI(mode) {
+      const normalized = (String(mode || 'STRICT').toUpperCase() === 'FORCE') ? 'FORCE' : 'STRICT';
+      currentBotMode = normalized;
+
+      const strictRadio = document.getElementById('radioStrictTrade');
+      const forceRadio = document.getElementById('radioForceTrade');
+      const strictLabel = document.getElementById('optStrictMode');
+      const forceLabel = document.getElementById('optForceMode');
+      const badge = document.getElementById('activeModeBadge');
+
+      if (strictRadio) strictRadio.checked = (normalized === 'STRICT');
+      if (forceRadio) forceRadio.checked = (normalized === 'FORCE');
+      if (strictLabel) strictLabel.classList.toggle('selected', normalized === 'STRICT');
+      if (forceLabel) forceLabel.classList.toggle('selected', normalized === 'FORCE');
+
+      if (badge) {
+        if (normalized === 'STRICT') {
+          badge.className = 'tag tag-valid';
+          badge.textContent = 'STRICT TRADE';
+        } else {
+          badge.className = 'tag tag-monitoring';
+          badge.textContent = 'FORCE TRADE';
+        }
+      }
+    }
+
+    async function pushBotModeToEaDb(mode) {
+      const active = getActiveSessionAccount();
+      const eaDb = getUserEaRtdbUrl();
+      if (!active || !eaDb) return;
+      const userKey = encodeURIComponent(active.username);
+      try {
+        await fetch(`${eaDb}/trazonbot_users/${userKey}/ea_mode.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mode, updatedAt: Date.now() })
+        });
+      } catch (_) {}
+    }
+
+    async function onBotModeRadioChange(mode) {
+      const normalized = (mode === 'FORCE') ? 'FORCE' : 'STRICT';
+      syncBotModeUI(normalized);
+      persistCurrentWorkspaceLocal();
+      logEA(`Execution mode set to <strong>${normalized === 'STRICT' ? 'Strict trade' : 'Force trade'}</strong>.`);
+      await pushBotModeToEaDb(normalized);
+    }
 
     function migrateUserDataKey(oldKey, newKey) {
       if (userWorkspaces[oldKey]) {
@@ -1988,6 +2123,7 @@
         ...defaultProfitTargetState(),
         ...(ws.profitTarget || {})
       };
+      syncBotModeUI(ws.botMode || 'STRICT');
       const eaDb = getUserEaRtdbUrl();
       if (eaDb && ws.eaStatus?.text) {
         document.getElementById('eaStatusDot').className = ws.eaStatus.dotClass || 'dot';
@@ -2009,6 +2145,7 @@
         historyItems,
         acct,
         profitTarget: profitTargetState,
+        botMode: currentBotMode,
         eaStatus: {
           dotClass: document.getElementById('eaStatusDot')?.className || 'dot',
           text: document.getElementById('eaStatusText')?.textContent || 'EA: UNLINKED'
@@ -2066,7 +2203,7 @@
         badge.className = 'tag tag-invalid';
         badge.textContent = 'HIT — STOPPED';
         const hitTime = profitTargetState.hitAt ? new Date(profitTargetState.hitAt).toLocaleTimeString() : '';
-        statusEl.innerHTML = `Profit target of <strong>$${target.toFixed(2)}</strong> reached${hitTime ? ` at ${hitTime}` : ''}. All open trades closed & bot stopped until you <strong>Reset Target</strong> or set a new target.`;
+        statusEl.innerHTML = `Profit target of <strong>$${target.toFixed(2)}</strong> reached${hitTime ? ` at ${hitTime}` : ''}. All open trades closed &amp; bot stopped until you <strong>Reset Target</strong> or set a new target.`;
         if (startBtn) startBtn.disabled = true;
       } else {
         badge.className = 'tag tag-monitoring';
@@ -2161,7 +2298,7 @@
 
         document.getElementById('eaStatusDot').className = 'dot stopped';
         document.getElementById('eaStatusText').textContent = 'EA: PROFIT TARGET HIT';
-        logEA(`<strong>PROFIT TARGET HIT ($${curProfit.toFixed(2)} >= $${target.toFixed(2)})</strong> — closing all trades across all pairs & stopping bot.`);
+        logEA(`<strong>PROFIT TARGET HIT ($${curProfit.toFixed(2)} >= $${target.toFixed(2)})</strong> — closing all trades across all pairs &amp; stopping bot.`);
         persistCurrentWorkspaceLocal();
 
         if (getActiveSessionAccount() && getUserEaRtdbUrl()) {
@@ -2295,6 +2432,10 @@
           const telTs = Number(tel.updatedAt || 0);
           if (telTs > lastEaSyncAt) lastEaSyncAt = telTs;
 
+          if (tel.botMode) {
+            syncBotModeUI(tel.botMode);
+          }
+
           const parsedBal = parseFloat(tel.balance);
           if (!Number.isNaN(parsedBal)) {
             acct.balance = parsedBal;
@@ -2319,17 +2460,22 @@
             providedMap[p] = m;
           });
 
+          const statusTxtUpper = String(tel.statusText || '').toUpperCase();
+          const botRunning = !profitTargetState.hit && !statusTxtUpper.includes('STOPPED') && !statusTxtUpper.includes('TARGET HIT');
+
           acct.marketStatus = MAJOR_PAIRS.map(pairName => {
             const existing = providedMap[pairName] || {};
-            const baseReg = existing.regime ? String(existing.regime) : 'SIGNAL ON';
-            const cleanReg = baseReg.toUpperCase().includes('ON') ? baseReg : `${baseReg} • ON`;
+            const openCountForPair = typeof existing.openTrades === 'number' ? existing.openTrades : (openByPair[pairName] || 0);
+            const isPairOn = (typeof existing.active === 'boolean')
+              ? existing.active
+              : (botRunning || openCountForPair > 0);
             return {
               symbol: pairName,
-              regime: cleanReg,
-              structure: existing.structure || 'Unified Multi-Pair Signal ON',
+              active: isPairOn,
+              regime: existing.regime || (isPairOn ? 'SCANNING' : 'OFF'),
+              structure: existing.structure || (isPairOn ? 'Multi-Pair Scanner Active' : 'Bot Inactive on Pair'),
               levels: existing.levels || '--',
-              openTrades: typeof existing.openTrades === 'number' ? existing.openTrades : (openByPair[pairName] || 0),
-              signalOn: true
+              openTrades: openCountForPair
             };
           });
 
@@ -2344,8 +2490,8 @@
           acct.closedCount = typeof tel.closedCount === 'number' ? tel.closedCount : incomingClosed.length;
           if (tel.tf) acct.tf = String(tel.tf);
 
-          if (!profitTargetState.hit) {
-            document.getElementById('eaStatusText').textContent = 'EA: ON (ALL PAIRS)';
+          if (!profitTargetState.hit && botRunning) {
+            document.getElementById('eaStatusText').textContent = tel.statusText || `EA: ON (${currentBotMode})`;
             document.getElementById('eaStatusDot').className = 'dot running';
           }
           persistCurrentWorkspaceLocal();
@@ -3636,23 +3782,6 @@
       });
     }
 
-    function recordSelfImprovement(mode, item) {
-      const weaknesses = [
-        `${mode} SL swept before ${item.chochLevel} retest — widened SL buffer & required candle body close.`,
-        `Premature ${mode} entry near ${item.res}/${item.sup} liquidity pool — added sweep confirmation filter.`,
-        `Low-momentum session fakeout on ${item.symbol} (${item.tfLabel}) — raised confidence gate.`
-      ];
-      const diagnosis = weaknesses[Math.floor(Math.random() * weaknesses.length)];
-      aiBrainDB.generation += 1;
-      aiBrainDB.slBufferMultiplier = Math.min(1.45, parseFloat((aiBrainDB.slBufferMultiplier + 0.04).toFixed(2)));
-      aiBrainDB.minConfidenceThreshold = Math.min(90, aiBrainDB.minConfidenceThreshold + 1);
-      aiBrainDB.learnedWeaknesses.unshift(`${item.symbol} (${mode}): ${diagnosis}`);
-      if (aiBrainDB.learnedWeaknesses.length > 8) aiBrainDB.learnedWeaknesses.pop();
-      saveAIBrainDB();
-      return diagnosis;
-    }
-
-    // Keep signal statuses unified as ACTIVE / ON together without intermittent random on/off flipping
     function normalizeUnifiedSignalStatuses() {
       let updated = false;
       historyItems.forEach(it => {
@@ -3685,7 +3814,7 @@
       if (!dot || !txt || !cmd) return;
       if (cmd === 'START_EA') {
         dot.className = 'dot running';
-        txt.textContent = 'EA: RUNNING';
+        txt.textContent = `EA: ON (${currentBotMode})`;
       } else {
         dot.className = 'dot stopped';
         txt.textContent = cmd === 'FORCE_CLOSE_ALL' ? 'EA: FORCE CLOSED' : 'EA: STOPPED';
@@ -3763,27 +3892,25 @@
       }
 
       const markets = Array.isArray(acct.marketStatus) ? acct.marketStatus : [];
+      const activePairsCount = markets.filter(m => m && (m.active === true || (m.openTrades || 0) > 0)).length;
       if (mBadge) {
-        mBadge.textContent = `${markets.length} ${markets.length === 1 ? 'PAIR' : 'PAIRS'}`;
+        mBadge.textContent = `${activePairsCount} / ${markets.length} ON`;
       }
       if (mBody) {
         if (!markets.length) {
           mBody.innerHTML = '<tr><td colspan="4" style="color:var(--muted);text-align:center;">Waiting for active instrument structure telemetry...</td></tr>';
         } else {
           mBody.innerHTML = '';
-          const displayList = markets.length > 0 ? markets : MAJOR_PAIRS.map(p => ({
-            symbol: p,
-            regime: 'SIGNAL ON',
-            structure: 'Unified Scanner Pair Active',
-            levels: '--',
-            openTrades: 0
-          }));
-          displayList.forEach(m => {
-            const reg = String(m.regime || 'SIGNAL ON');
-            const regClass = reg.includes('DOWN') ? 'bear-text' : 'bull-text';
+          markets.forEach(m => {
+            const isOn = (typeof m.active === 'boolean') ? m.active : ((m.openTrades || 0) > 0);
+            const stateBadge = isOn
+              ? '<span class="tag tag-valid" style="margin-left:4px;">ON</span>'
+              : '<span class="tag tag-nosetup" style="margin-left:4px;">OFF</span>';
+            const reg = String(m.regime || (isOn ? 'SCANNING' : 'OFF'));
+            const regClass = !isOn ? 'warn-text' : (reg.includes('DOWN') ? 'bear-text' : 'bull-text');
             mBody.innerHTML += `
               <tr>
-                <td><strong>${escapeHtml(m.symbol ?? '--')}</strong> <span class="tag tag-valid" style="margin-left:4px;">ON</span></td>
+                <td><strong>${escapeHtml(m.symbol ?? '--')}</strong> ${stateBadge}</td>
                 <td class="${regClass}"><strong>${escapeHtml(reg)}</strong></td>
                 <td><div>${escapeHtml(m.structure ?? '--')}</div><div style="font-size:0.71rem;color:var(--muted);">${escapeHtml(m.levels ?? '--')}</div></td>
                 <td><strong>${escapeHtml(String(m.openTrades ?? 0))}</strong></td>
@@ -3845,6 +3972,7 @@
     if (currentSessionUser && getActiveSessionAccount()) {
       loadUserWorkspace(currentSessionUser);
     } else {
+      syncBotModeUI('STRICT');
       syncProfitTargetUI();
       renderAIBrainBanner();
       renderHistory();
@@ -3857,7 +3985,7 @@
       pullAppState();
       syncEaRealtimeState();
     }, 3500);
-    logEA('CX Trazon bot initialized (multi-instrument live MT5 telemetry mode).');
+    logEA('CX Trazon bot initialized (Strict/Force mode + multi-instrument live MT5 telemetry).');
   </script>
 </body>
 </html>
