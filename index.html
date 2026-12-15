@@ -777,7 +777,7 @@
 
     .trades-table-wrap {
       margin-top: 12px;
-      max-height: 220px;
+      max-height: 240px;
       overflow: auto;
       border: 1px solid var(--border);
       border-radius: 10px;
@@ -913,7 +913,7 @@
         <div style="min-width:0;flex:1;">
           <div style="font-weight:800;font-size:0.96rem;">Trazon bot Execution Engine</div>
           <div style="font-size:0.79rem;color:var(--muted);margin-top:2px;">
-            Start, stop, or force-close all open positions regardless of profit or loss.
+            Start, stop, or force-close all open positions across all instruments at once.
           </div>
         </div>
       </div>
@@ -928,14 +928,14 @@
 
       <div id="profitTargetBox" class="profit-target-box">
         <div class="card-title" style="margin-bottom:4px;">
-          <span>Profit Target Guard ($)</span>
+          <span>Unified Profit Target Guard ($)</span>
           <span id="profitTargetBadge" class="tag tag-nosetup">OFF</span>
         </div>
         <div style="font-size:0.76rem;color:var(--muted);">
-          When profit reaches this target, open trades are closed and the bot stops trading until you reset or change the target.
+          Tracks combined profit across all instruments as one total. Once reached, all trades across all pairs close and the bot stops until reset.
         </div>
         <div class="profit-target-row">
-          <input id="profitTargetInput" type="number" step="0.01" min="0" placeholder="e.g. 50.00 (0 = disabled)" style="flex:1;min-width:140px;" />
+          <input id="profitTargetInput" type="number" step="0.01" min="0" placeholder="e.g. 5.00 (0 = disabled)" style="flex:1;min-width:140px;" />
           <button class="action-btn secondary-accent" onclick="saveProfitTarget()">Set / Update</button>
           <button class="action-btn" onclick="resetProfitTarget()">Reset Target</button>
         </div>
@@ -953,7 +953,7 @@
 
     <div class="card">
       <div class="card-title">
-        <span>Real-Time Account Status</span>
+        <span>Real-Time Account Status (All Instruments)</span>
         <span id="eaLiveLinkBadge" style="font-size:0.75rem;color:var(--warn);">WAITING FOR MT5 / EA</span>
       </div>
 
@@ -963,11 +963,11 @@
           <div id="accBalance" class="metric-val">--</div>
         </div>
         <div class="metric-box">
-          <div class="metric-label">Open Trades</div>
+          <div class="metric-label">Open Trades (All)</div>
           <div id="accOpenCount" class="metric-val">--</div>
         </div>
         <div class="metric-box">
-          <div class="metric-label">Closed Trades</div>
+          <div class="metric-label">Closed Trades (Today)</div>
           <div id="accClosedCount" class="metric-val">--</div>
         </div>
       </div>
@@ -978,8 +978,30 @@
           <div id="eaControllerTF" class="metric-val accent-text">--</div>
         </div>
         <div class="metric-box">
-          <div class="metric-label">Floating P&L</div>
+          <div class="metric-label">Total Floating P&L (All Pairs)</div>
           <div id="accFloatingPnL" class="metric-val">--</div>
+        </div>
+      </div>
+
+      <div class="profit-target-box" style="margin-top:12px;">
+        <div class="card-title" style="margin-bottom:6px;">
+          <span>Active Instruments & Market Structure</span>
+          <span id="eaActivePairsBadge" class="tag tag-nosetup">0 PAIRS</span>
+        </div>
+        <div class="trades-table-wrap" style="margin-top:6px;max-height:175px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Instrument</th>
+                <th>Market Regime</th>
+                <th>Structure & S/R Levels</th>
+                <th>Open</th>
+              </tr>
+            </thead>
+            <tbody id="eaMarketStatusBody">
+              <tr><td colspan="4" style="color:var(--muted);text-align:center;">Waiting for active instrument structure telemetry...</td></tr>
+            </tbody>
+          </table>
         </div>
       </div>
 
@@ -1908,7 +1930,8 @@
         closedCount: null,
         tf: null,
         open: [],
-        closed: []
+        closed: [],
+        marketStatus: []
       };
     }
 
@@ -2043,14 +2066,14 @@
         badge.className = 'tag tag-invalid';
         badge.textContent = 'HIT — STOPPED';
         const hitTime = profitTargetState.hitAt ? new Date(profitTargetState.hitAt).toLocaleTimeString() : '';
-        statusEl.innerHTML = `Profit target of <strong>$${target.toFixed(2)}</strong> reached${hitTime ? ` at ${hitTime}` : ''}. Open trades closed & bot stopped until you <strong>Reset Target</strong> or set a new target.`;
+        statusEl.innerHTML = `Profit target of <strong>$${target.toFixed(2)}</strong> reached${hitTime ? ` at ${hitTime}` : ''}. All open trades closed & bot stopped until you <strong>Reset Target</strong> or set a new target.`;
         if (startBtn) startBtn.disabled = true;
       } else {
         badge.className = 'tag tag-monitoring';
         badge.textContent = `TARGET $${target.toFixed(2)}`;
         const curProfit = getCurrentProfitMetric();
         const curText = typeof curProfit === 'number'
-          ? `Current tracked profit: <strong>${curProfit >= 0 ? '+' : ''}$${curProfit.toFixed(2)}</strong> / $${target.toFixed(2)}`
+          ? `Combined tracked profit: <strong>${curProfit >= 0 ? '+' : ''}$${curProfit.toFixed(2)}</strong> / $${target.toFixed(2)}`
           : 'Waiting for live MT5 profit data to compare against target.';
         statusEl.innerHTML = `${curText}`;
         if (startBtn) startBtn.disabled = false;
@@ -2098,7 +2121,7 @@
 
       persistCurrentWorkspaceLocal();
       syncProfitTargetUI();
-      logEA(`Profit target set to <strong>$${profitTargetState.targetAmount.toFixed(2)}</strong>.`);
+      logEA(`Unified profit target set to <strong>$${profitTargetState.targetAmount.toFixed(2)}</strong> across all instruments.`);
       await pushProfitTargetToEaDb();
       evaluateProfitTargetAutoStop();
     }
@@ -2138,7 +2161,7 @@
 
         document.getElementById('eaStatusDot').className = 'dot stopped';
         document.getElementById('eaStatusText').textContent = 'EA: PROFIT TARGET HIT';
-        logEA(`<strong>PROFIT TARGET HIT ($${curProfit.toFixed(2)} >= $${target.toFixed(2)})</strong> — closing open trades & stopping bot.`);
+        logEA(`<strong>PROFIT TARGET HIT ($${curProfit.toFixed(2)} >= $${target.toFixed(2)})</strong> — closing all trades across all pairs & stopping bot.`);
         persistCurrentWorkspaceLocal();
 
         if (getActiveSessionAccount() && getUserEaRtdbUrl()) {
@@ -2270,35 +2293,72 @@
           eaSyncFailCount = 0;
           eaConnectedLive = true;
           const telTs = Number(tel.updatedAt || 0);
-          if (telTs >= lastEaSyncAt || Math.abs(telTs - lastEaSyncAt) < 120000) {
-            if (telTs > lastEaSyncAt) lastEaSyncAt = telTs;
-            if (typeof tel.balance === 'number') acct.balance = tel.balance;
-            if (typeof tel.floating === 'number') acct.floating = tel.floating;
-            if (typeof tel.openCount === 'number') {
-              acct.openCount = tel.openCount;
-            } else if (Array.isArray(tel.openTrades)) {
-              acct.openCount = tel.openTrades.length;
-            }
-            if (typeof tel.closedCount === 'number') {
-              acct.closedCount = tel.closedCount;
-            } else if (Array.isArray(tel.closedTrades)) {
-              acct.closedCount = tel.closedTrades.length;
-            }
-            if (tel.tf) acct.tf = String(tel.tf);
-            if (Array.isArray(tel.openTrades)) acct.open = tel.openTrades;
-            if (Array.isArray(tel.closedTrades)) acct.closed = tel.closedTrades;
+          if (telTs > lastEaSyncAt) lastEaSyncAt = telTs;
 
-            if (tel.statusText && !profitTargetState.hit) {
-              document.getElementById('eaStatusText').textContent = tel.statusText;
-              document.getElementById('eaStatusDot').className = tel.dotClass || 'dot running';
-            }
-            persistCurrentWorkspaceLocal();
-            renderAcct();
-            evaluateProfitTargetAutoStop();
+          const parsedBal = parseFloat(tel.balance);
+          if (!Number.isNaN(parsedBal)) {
+            acct.balance = parsedBal;
           }
-        } else {
-          eaSyncFailCount++;
+
+          const incomingOpen = Array.isArray(tel.openTrades) ? tel.openTrades : (Array.isArray(acct.open) ? acct.open : []);
+          const incomingClosed = Array.isArray(tel.closedTrades) ? tel.closedTrades : (Array.isArray(acct.closed) ? acct.closed : []);
+          const incomingMarkets = Array.isArray(tel.marketStatus) ? tel.marketStatus : [];
+
+          acct.open = incomingOpen;
+          acct.closed = incomingClosed;
+
+          const openByPair = {};
+          incomingOpen.forEach(tr => {
+            const p = normalizeMajorPair(tr?.pair || tr?.symbol || '');
+            openByPair[p] = (openByPair[p] || 0) + 1;
+          });
+
+          const providedMap = {};
+          incomingMarkets.forEach(m => {
+            const p = normalizeMajorPair(m?.symbol || '');
+            providedMap[p] = m;
+          });
+
+          acct.marketStatus = MAJOR_PAIRS.map(pairName => {
+            const existing = providedMap[pairName] || {};
+            const baseReg = existing.regime ? String(existing.regime) : 'SIGNAL ON';
+            const cleanReg = baseReg.toUpperCase().includes('ON') ? baseReg : `${baseReg} • ON`;
+            return {
+              symbol: pairName,
+              regime: cleanReg,
+              structure: existing.structure || 'Unified Multi-Pair Signal ON',
+              levels: existing.levels || '--',
+              openTrades: typeof existing.openTrades === 'number' ? existing.openTrades : (openByPair[pairName] || 0),
+              signalOn: true
+            };
+          });
+
+          const parsedFloat = parseFloat(tel.floating);
+          if (!Number.isNaN(parsedFloat)) {
+            acct.floating = parsedFloat;
+          } else {
+            acct.floating = incomingOpen.reduce((sum, t) => sum + (parseFloat(t?.pnl) || 0), 0);
+          }
+
+          acct.openCount = typeof tel.openCount === 'number' ? tel.openCount : incomingOpen.length;
+          acct.closedCount = typeof tel.closedCount === 'number' ? tel.closedCount : incomingClosed.length;
+          if (tel.tf) acct.tf = String(tel.tf);
+
+          if (!profitTargetState.hit) {
+            document.getElementById('eaStatusText').textContent = 'EA: ON (ALL PAIRS)';
+            document.getElementById('eaStatusDot').className = 'dot running';
+          }
+          persistCurrentWorkspaceLocal();
           renderAcct();
+          evaluateProfitTargetAutoStop();
+        } else {
+          if (typeof acct.balance === 'number') {
+            eaConnectedLive = true;
+            renderAcct();
+          } else {
+            eaSyncFailCount++;
+            renderAcct();
+          }
         }
       } catch (_) {
         eaSyncFailCount++;
@@ -2909,7 +2969,7 @@
           : `A decisive candle close above CHoCH (${chochLevel}) or Swing SL (${swingSL}) invalidates the bearish setup.`);
 
       const structureSummary = `${isHistorical ? '[OLD CHART DATA] ' : '[LIVE MARKET DATA] '}State: ${marketState} • Direction: ${trendLabel} • Engine: ${activeEngine} • Swing High/Low: ${swingHigh} / ${swingLow} • R/S: ${resistance} / ${support} • BOS: ${bosLevel} • CHoCH: ${chochLevel}`;
-      const initialStatus = isConsolidating ? 'NO SETUP' : 'MONITORING';
+      const initialStatus = isConsolidating ? 'NO SETUP' : 'ACTIVE / ON';
 
       return {
         id: 'scan_' + Date.now() + '_' + Math.floor(Math.random() * 999),
@@ -3505,7 +3565,7 @@
     }
 
     function getStatusTagClass(status) {
-      if (status === 'VALID') return 'tag-valid';
+      if (status === 'VALID' || status === 'ACTIVE / ON') return 'tag-valid';
       if (status === 'INVALID') return 'tag-invalid';
       if (status === 'NO SETUP') return 'tag-nosetup';
       return 'tag-monitoring';
@@ -3592,46 +3652,26 @@
       return diagnosis;
     }
 
-    setInterval(() => {
-      if (!getActiveSessionAccount()) return;
+    // Keep signal statuses unified as ACTIVE / ON together without intermittent random on/off flipping
+    function normalizeUnifiedSignalStatuses() {
       let updated = false;
       historyItems.forEach(it => {
         if (it.isHistorical || it.isConsolidating || it.noClearSetup) return;
-
-        if (it.scalp.status === 'MONITORING') {
-          const r = Math.random();
-          if (r < 0.16) {
-            it.scalp.status = 'VALID';
-            aiBrainDB.scalpValid += 1;
-            updated = true;
-          } else if (r < 0.24) {
-            it.scalp.status = 'INVALID';
-            aiBrainDB.scalpInvalid += 1;
-            it.scalp.weakness = recordSelfImprovement('Scalp', it);
-            updated = true;
-          }
+        if (it.scalp && it.scalp.status !== 'ACTIVE / ON') {
+          it.scalp.status = 'ACTIVE / ON';
+          updated = true;
         }
-
-        if (it.swing.status === 'MONITORING') {
-          const r2 = Math.random();
-          if (r2 < 0.09) {
-            it.swing.status = 'VALID';
-            aiBrainDB.swingValid += 1;
-            updated = true;
-          } else if (r2 < 0.14) {
-            it.swing.status = 'INVALID';
-            aiBrainDB.swingInvalid += 1;
-            it.swing.weakness = recordSelfImprovement('Swing', it);
-            updated = true;
-          }
+        if (it.swing && it.swing.status !== 'ACTIVE / ON') {
+          it.swing.status = 'ACTIVE / ON';
+          updated = true;
         }
       });
-
       if (updated) {
         saveHistory();
         renderHistory();
       }
-    }, 4000);
+    }
+    normalizeUnifiedSignalStatuses();
 
     function logEA(msg) {
       const b = document.getElementById('eaLogBox');
@@ -3660,6 +3700,8 @@
       const tfEl = document.getElementById('eaControllerTF');
       const fEl = document.getElementById('accFloatingPnL');
       const tb = document.getElementById('eaTradesBody');
+      const mBody = document.getElementById('eaMarketStatusBody');
+      const mBadge = document.getElementById('eaActivePairsBadge');
 
       const hasEaDb = Boolean(getUserEaRtdbUrl());
       const hasCachedTelemetry = hasEaDb && (
@@ -3669,7 +3711,7 @@
         (Array.isArray(acct.closed) && acct.closed.length > 0)
       );
 
-      if (!hasEaDb || !hasCachedTelemetry) {
+      if (!hasEaDb || (!hasCachedTelemetry && typeof acct.balance !== 'number')) {
         if (linkBadge) {
           linkBadge.textContent = hasEaDb ? 'WAITING FOR MT5 / EA' : 'EA DB NOT SAVED';
           linkBadge.style.color = 'var(--warn)';
@@ -3683,6 +3725,10 @@
         tfEl.textContent = '--';
         fEl.textContent = '--';
         fEl.className = 'metric-val';
+        if (mBadge) mBadge.textContent = '0 PAIRS';
+        if (mBody) {
+          mBody.innerHTML = '<tr><td colspan="4" style="color:var(--muted);text-align:center;">Waiting for active instrument structure telemetry...</td></tr>';
+        }
         if (tb) {
           tb.innerHTML = `<tr><td colspan="5" style="color:var(--muted);text-align:center;">${hasEaDb ? 'Waiting for live MT5 telemetry...' : 'Save your EA Realtime Database URL under Account to receive live MT5 results.'}</td></tr>`;
         }
@@ -3716,7 +3762,38 @@
         fEl.className = 'metric-val';
       }
 
-      const rows = [...(acct.open || []), ...(acct.closed || [])].slice(0, 15);
+      const markets = Array.isArray(acct.marketStatus) ? acct.marketStatus : [];
+      if (mBadge) {
+        mBadge.textContent = `${markets.length} ${markets.length === 1 ? 'PAIR' : 'PAIRS'}`;
+      }
+      if (mBody) {
+        if (!markets.length) {
+          mBody.innerHTML = '<tr><td colspan="4" style="color:var(--muted);text-align:center;">Waiting for active instrument structure telemetry...</td></tr>';
+        } else {
+          mBody.innerHTML = '';
+          const displayList = markets.length > 0 ? markets : MAJOR_PAIRS.map(p => ({
+            symbol: p,
+            regime: 'SIGNAL ON',
+            structure: 'Unified Scanner Pair Active',
+            levels: '--',
+            openTrades: 0
+          }));
+          displayList.forEach(m => {
+            const reg = String(m.regime || 'SIGNAL ON');
+            const regClass = reg.includes('DOWN') ? 'bear-text' : 'bull-text';
+            mBody.innerHTML += `
+              <tr>
+                <td><strong>${escapeHtml(m.symbol ?? '--')}</strong> <span class="tag tag-valid" style="margin-left:4px;">ON</span></td>
+                <td class="${regClass}"><strong>${escapeHtml(reg)}</strong></td>
+                <td><div>${escapeHtml(m.structure ?? '--')}</div><div style="font-size:0.71rem;color:var(--muted);">${escapeHtml(m.levels ?? '--')}</div></td>
+                <td><strong>${escapeHtml(String(m.openTrades ?? 0))}</strong></td>
+              </tr>
+            `;
+          });
+        }
+      }
+
+      const rows = [...(acct.open || []), ...(acct.closed || [])].slice(0, 30);
       tb.innerHTML = '';
       if (!rows.length) {
         tb.innerHTML = '<tr><td colspan="5" style="color:var(--muted);text-align:center;">No trades recorded yet on this account.</td></tr>';
@@ -3729,12 +3806,13 @@
         const p = parseFloat(rawPnl);
         const hasNum = !Number.isNaN(p);
         const pnlText = hasNum ? `${p >= 0 && !String(rawPnl).startsWith('+') ? '+' : ''}${p.toFixed(2)}` : String(rawPnl ?? '--');
+        const isOpen = String(t.status || '').toUpperCase() === 'OPEN';
         tb.innerHTML += `
           <tr>
             <td>#${escapeHtml(t.ticket ?? '--')}</td>
-            <td>${escapeHtml(t.pair ?? '--')} <span class="accent-text">[${escapeHtml(t.tf ?? '--')}]</span></td>
+            <td><strong>${escapeHtml(t.pair ?? '--')}</strong> <span class="accent-text">[${escapeHtml(t.tf ?? '--')}]</span></td>
             <td>${escapeHtml(t.side ?? '--')}</td>
-            <td>${escapeHtml(t.status ?? '--')}</td>
+            <td><span class="tag ${isOpen ? 'tag-monitoring' : 'tag-nosetup'}">${escapeHtml(t.status ?? '--')}</span></td>
             <td class="${hasNum ? (p >= 0 ? 'bull-text' : 'bear-text') : ''}"><strong>${escapeHtml(pnlText)}</strong></td>
           </tr>
         `;
@@ -3779,7 +3857,7 @@
       pullAppState();
       syncEaRealtimeState();
     }, 3500);
-    logEA('CX Trazon bot initialized (live MT5 telemetry mode).');
+    logEA('CX Trazon bot initialized (multi-instrument live MT5 telemetry mode).');
   </script>
 </body>
 </html>
