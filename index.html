@@ -1070,15 +1070,15 @@
 
       <div class="profit-target-box" style="margin-top:12px;">
         <div class="card-title" style="margin-bottom:6px;">
-          <span>Active Instruments &amp; Market Structure</span>
+          <span>Active Instruments &amp; Realtime Status</span>
           <span id="eaActivePairsBadge" class="tag tag-nosetup">0 PAIRS</span>
         </div>
-        <div class="trades-table-wrap" style="margin-top:6px;max-height:175px;">
+        <div class="trades-table-wrap" style="margin-top:6px;max-height:195px;">
           <table>
             <thead>
               <tr>
                 <th>Instrument</th>
-                <th>Market Regime</th>
+                <th>Realtime Status</th>
                 <th>Structure &amp; S/R Levels</th>
                 <th>Open</th>
               </tr>
@@ -1646,6 +1646,7 @@
     let editingUserKey = null;
     let lastCloudSyncAt = Number(localStorage.getItem(STORAGE_KEYS.lastSync) || 0);
     let lastEaSyncAt = 0;
+    let lastLocalModePushAt = 0;
     let eaConnectedLive = false;
     let isApplyingRemoteSync = false;
 
@@ -1725,6 +1726,7 @@
       setAccountFeedback(`Personal EA Realtime Database saved for ${active.username}.`);
       logEA(`EA DB endpoint set for user "${active.username}": ${cleaned}`);
       await pushAppState();
+      await pushBotModeToEaDb(currentBotMode);
       await syncEaRealtimeState();
     }
 
@@ -1938,6 +1940,7 @@
       syncPrivilegedUI();
       renderAcct();
       setAccountFeedback(`Signed in as ${currentSessionUser}.`);
+      await pushBotModeToEaDb(currentBotMode);
       await syncEaRealtimeState();
     }
 
@@ -2086,23 +2089,46 @@
     async function pushBotModeToEaDb(mode) {
       const active = getActiveSessionAccount();
       const eaDb = getUserEaRtdbUrl();
-      if (!active || !eaDb) return;
+      if (!active || !eaDb) return false;
       const userKey = encodeURIComponent(active.username);
+      const ts = Date.now();
       try {
         await fetch(`${eaDb}/trazonbot_users/${userKey}/ea_mode.json`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ mode, updatedAt: Date.now() })
+          body: JSON.stringify({ mode, updatedAt: ts })
         });
-      } catch (_) {}
+        await fetch(`${eaDb}/trazonbot_users/${userKey}/telemetry.json`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ botMode: mode })
+        });
+        return true;
+      } catch (_) {
+        return false;
+      }
     }
 
     async function onBotModeRadioChange(mode) {
       const normalized = (mode === 'FORCE') ? 'FORCE' : 'STRICT';
+      lastLocalModePushAt = Date.now();
       syncBotModeUI(normalized);
       persistCurrentWorkspaceLocal();
-      logEA(`Execution mode set to <strong>${normalized === 'STRICT' ? 'Strict trade' : 'Force trade'}</strong>.`);
-      await pushBotModeToEaDb(normalized);
+
+      const active = getActiveSessionAccount();
+      const eaDb = getUserEaRtdbUrl();
+      if (!active || !eaDb) {
+        logEA(`Mode set locally to <strong>${normalized === 'STRICT' ? 'Strict trade' : 'Force trade'}</strong> (sign in &amp; link EA DB to sync with MT5).`);
+        return;
+      }
+
+      logEA(`Syncing mode <strong>${normalized === 'STRICT' ? 'Strict trade' : 'Force trade'}</strong> to EA...`);
+      const ok = await pushBotModeToEaDb(normalized);
+      if (ok) {
+        logEA(`EA mode active: <strong>${normalized === 'STRICT' ? 'Strict trade' : 'Force trade'}</strong>.`);
+      } else {
+        logEA(`Warning: failed to push mode <strong>${normalized}</strong> to EA DB.`);
+      }
     }
 
     function migrateUserDataKey(oldKey, newKey) {
@@ -2432,7 +2458,8 @@
           const telTs = Number(tel.updatedAt || 0);
           if (telTs > lastEaSyncAt) lastEaSyncAt = telTs;
 
-          if (tel.botMode) {
+          // Only let EA telemetry overwrite radio buttons if EA telemetry is newer than local radio click
+          if (tel.botMode && telTs >= lastLocalModePushAt) {
             syncBotModeUI(tel.botMode);
           }
 
@@ -2469,11 +2496,12 @@
             const isPairOn = (typeof existing.active === 'boolean')
               ? existing.active
               : (botRunning || openCountForPair > 0);
+            const defaultRegime = isPairOn ? 'SCANNING' : (openCountForPair > 0 ? 'MANAGING OPEN' : 'OFF');
             return {
               symbol: pairName,
               active: isPairOn,
-              regime: existing.regime || (isPairOn ? 'SCANNING' : 'OFF'),
-              structure: existing.structure || (isPairOn ? 'Multi-Pair Scanner Active' : 'Bot Inactive on Pair'),
+              regime: existing.regime || defaultRegime,
+              structure: existing.structure || (isPairOn ? `Active Scanner (${currentBotMode})` : 'Inactive on Pair'),
               levels: existing.levels || '--',
               openTrades: openCountForPair
             };
@@ -3837,10 +3865,11 @@
         eaConnectedLive ||
         typeof acct.balance === 'number' ||
         (Array.isArray(acct.open) && acct.open.length > 0) ||
-        (Array.isArray(acct.closed) && acct.closed.length > 0)
+        (Array.isArray(acct.closed) && acct.closed.length > 0) ||
+        (Array.isArray(acct.marketStatus) && acct.marketStatus.length > 0)
       );
 
-      if (!hasEaDb || (!hasCachedTelemetry && typeof acct.balance !== 'number')) {
+      if (!hasEaDb || !hasCachedTelemetry) {
         if (linkBadge) {
           linkBadge.textContent = hasEaDb ? 'WAITING FOR MT5 / EA' : 'EA DB NOT SAVED';
           linkBadge.style.color = 'var(--warn)';
@@ -3856,18 +3885,24 @@
         fEl.className = 'metric-val';
         if (mBadge) mBadge.textContent = '0 PAIRS';
         if (mBody) {
-          mBody.innerHTML = '<tr><td colspan="4" style="color:var(--muted);text-align:center;">Waiting for active instrument structure telemetry...</td></tr>';
+          mBody.innerHTML = `<tr><td colspan="4" style="color:var(--muted);text-align:center;">${hasEaDb ? 'Waiting for live MT5 instrument telemetry...' : 'Save your EA Realtime Database URL under Account to link MT5.'}</td></tr>`;
         }
         if (tb) {
-          tb.innerHTML = `<tr><td colspan="5" style="color:var(--muted);text-align:center;">${hasEaDb ? 'Waiting for live MT5 telemetry...' : 'Save your EA Realtime Database URL under Account to receive live MT5 results.'}</td></tr>`;
+          tb.innerHTML = `<tr><td colspan="5" style="color:var(--muted);text-align:center;">${hasEaDb ? 'Waiting for live MT5 open/closed trades...' : 'Save your EA Realtime Database URL under Account to receive live MT5 results.'}</td></tr>`;
         }
         syncProfitTargetUI();
         return;
       }
 
+      const ageSec = lastEaSyncAt > 0 ? Math.max(0, Math.floor((Date.now() - lastEaSyncAt) / 1000)) : null;
       if (linkBadge) {
-        linkBadge.textContent = eaSyncFailCount >= 3 ? 'LIVE MT5 (RETRYING)' : 'LIVE MT5';
-        linkBadge.style.color = eaSyncFailCount >= 3 ? 'var(--warn)' : 'var(--bull)';
+        if (eaSyncFailCount >= 3) {
+          linkBadge.textContent = 'LIVE MT5 (RETRYING)';
+          linkBadge.style.color = 'var(--warn)';
+        } else {
+          linkBadge.textContent = ageSec !== null ? `LIVE MT5 (${ageSec}s ago)` : 'LIVE MT5';
+          linkBadge.style.color = ageSec !== null && ageSec > 25 ? 'var(--warn)' : 'var(--bull)';
+        }
       }
 
       balEl.textContent = typeof acct.balance === 'number' ? `$${acct.balance.toFixed(2)}` : '--';
@@ -3894,7 +3929,7 @@
       const markets = Array.isArray(acct.marketStatus) ? acct.marketStatus : [];
       const activePairsCount = markets.filter(m => m && (m.active === true || (m.openTrades || 0) > 0)).length;
       if (mBadge) {
-        mBadge.textContent = `${activePairsCount} / ${markets.length} ON`;
+        mBadge.textContent = `${activePairsCount} / ${markets.length} ACTIVE`;
       }
       if (mBody) {
         if (!markets.length) {
@@ -3902,28 +3937,33 @@
         } else {
           mBody.innerHTML = '';
           markets.forEach(m => {
-            const isOn = (typeof m.active === 'boolean') ? m.active : ((m.openTrades || 0) > 0);
+            const openCnt = Number(m.openTrades ?? 0);
+            const isOn = (typeof m.active === 'boolean') ? m.active : (openCnt > 0);
             const stateBadge = isOn
-              ? '<span class="tag tag-valid" style="margin-left:4px;">ON</span>'
-              : '<span class="tag tag-nosetup" style="margin-left:4px;">OFF</span>';
-            const reg = String(m.regime || (isOn ? 'SCANNING' : 'OFF'));
-            const regClass = !isOn ? 'warn-text' : (reg.includes('DOWN') ? 'bear-text' : 'bull-text');
+              ? '<span class="tag tag-valid" style="margin-left:4px;">ACTIVE</span>'
+              : (openCnt > 0
+                ? '<span class="tag tag-monitoring" style="margin-left:4px;">OPEN ONLY</span>'
+                : '<span class="tag tag-nosetup" style="margin-left:4px;">IDLE</span>');
+            const reg = String(m.regime || (isOn ? 'SCANNING' : 'IDLE'));
+            const regClass = reg.includes('DOWN') ? 'bear-text' : (isOn || openCnt > 0 ? 'bull-text' : 'warn-text');
             mBody.innerHTML += `
               <tr>
                 <td><strong>${escapeHtml(m.symbol ?? '--')}</strong> ${stateBadge}</td>
                 <td class="${regClass}"><strong>${escapeHtml(reg)}</strong></td>
                 <td><div>${escapeHtml(m.structure ?? '--')}</div><div style="font-size:0.71rem;color:var(--muted);">${escapeHtml(m.levels ?? '--')}</div></td>
-                <td><strong>${escapeHtml(String(m.openTrades ?? 0))}</strong></td>
+                <td><strong>${escapeHtml(String(openCnt))}</strong></td>
               </tr>
             `;
           });
         }
       }
 
-      const rows = [...(acct.open || []), ...(acct.closed || [])].slice(0, 30);
+      const openRows = Array.isArray(acct.open) ? acct.open : [];
+      const closedRows = Array.isArray(acct.closed) ? acct.closed : [];
+      const rows = [...openRows, ...closedRows].slice(0, 40);
       tb.innerHTML = '';
       if (!rows.length) {
-        tb.innerHTML = '<tr><td colspan="5" style="color:var(--muted);text-align:center;">No trades recorded yet on this account.</td></tr>';
+        tb.innerHTML = '<tr><td colspan="5" style="color:var(--muted);text-align:center;">No open or closed trades recorded yet on this account.</td></tr>';
         syncProfitTargetUI();
         return;
       }
@@ -3939,7 +3979,7 @@
             <td>#${escapeHtml(t.ticket ?? '--')}</td>
             <td><strong>${escapeHtml(t.pair ?? '--')}</strong> <span class="accent-text">[${escapeHtml(t.tf ?? '--')}]</span></td>
             <td>${escapeHtml(t.side ?? '--')}</td>
-            <td><span class="tag ${isOpen ? 'tag-monitoring' : 'tag-nosetup'}">${escapeHtml(t.status ?? '--')}</span></td>
+            <td><span class="tag ${isOpen ? 'tag-monitoring' : 'tag-nosetup'}">${escapeHtml(t.status ?? (isOpen ? 'OPEN' : 'CLOSED'))}</span></td>
             <td class="${hasNum ? (p >= 0 ? 'bull-text' : 'bear-text') : ''}"><strong>${escapeHtml(pnlText)}</strong></td>
           </tr>
         `;
@@ -3984,7 +4024,7 @@
     setInterval(() => {
       pullAppState();
       syncEaRealtimeState();
-    }, 3500);
+    }, 3000);
     logEA('CX Trazon bot initialized (Strict/Force mode + multi-instrument live MT5 telemetry).');
   </script>
 </body>
