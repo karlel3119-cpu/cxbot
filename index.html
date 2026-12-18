@@ -2041,7 +2041,7 @@
           swingValid: 0,
           swingInvalid: 0,
           slBufferMultiplier: 1.0,
-          minConfidenceThreshold: 76,
+          minConfidenceThreshold: 80,
           learnedWeaknesses: []
         },
         historyItems: [],
@@ -2302,8 +2302,9 @@
       }
       persistCurrentWorkspaceLocal();
       syncProfitTargetUI();
-      logEA(`Profit target <strong>$${profitTargetState.targetAmount.toFixed(2)}</strong> reset; bot unlocked.`);
+      logEA(`Profit target <strong>$${profitTargetState.targetAmount.toFixed(2)}</strong> reset; unlocking EA...`);
       await pushProfitTargetToEaDb();
+      await syncEaRealtimeState('RESET_TARGET');
     }
 
     function evaluateProfitTargetAutoStop() {
@@ -2396,6 +2397,7 @@
     }
 
     let eaSyncFailCount = 0;
+    let pendingCmdId = null;
 
     async function syncEaRealtimeState(commandToPush = null) {
       const active = getActiveSessionAccount();
@@ -2413,10 +2415,12 @@
 
       try {
         if (commandToPush) {
+          const cmdId = `cmd_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+          pendingCmdId = cmdId;
           await fetch(`${userNodePath}/ea_control.json`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ command: commandToPush, updatedAt: Date.now() })
+            body: JSON.stringify({ command: commandToPush, cmdId, updatedAt: Date.now() })
           });
         }
 
@@ -2439,8 +2443,29 @@
           return;
         }
 
+        // 1. Reconcile EA command_ack (two-way confirmation for all buttons)
+        const ack = nodeData.command_ack;
+        if (ack && typeof ack === 'object') {
+          if (ack.status === 'RUNNING' && !profitTargetState.hit) {
+            document.getElementById('eaStatusDot').className = 'dot running';
+            document.getElementById('eaStatusText').textContent = `EA: ON (${ack.botMode || currentBotMode})`;
+          } else if (ack.status === 'STOPPED' || ack.status === 'FORCE_CLOSED') {
+            document.getElementById('eaStatusDot').className = 'dot stopped';
+            document.getElementById('eaStatusText').textContent =
+              ack.status === 'FORCE_CLOSED' ? 'EA: FORCE CLOSED' : 'EA: STOPPED';
+          }
+          if (pendingCmdId && ack.cmdId === pendingCmdId) {
+            logEA(`EA confirmed <strong>${escapeHtml(ack.command)}</strong> → <strong>${escapeHtml(ack.status)}</strong>.`);
+            pendingCmdId = null;
+          }
+        }
+
+        // 2. Reconcile profit_target bidirectionally
         if (nodeData.profit_target && typeof nodeData.profit_target === 'object') {
           const rpt = nodeData.profit_target;
+          if (typeof rpt.targetAmount === 'number') {
+            profitTargetState.targetAmount = rpt.targetAmount > 0 ? rpt.targetAmount : null;
+          }
           if (rpt.hit === true && !profitTargetState.hit) {
             profitTargetState.hit = true;
             profitTargetState.hitAt = rpt.hitAt || Date.now();
@@ -2448,6 +2473,18 @@
             document.getElementById('eaStatusText').textContent = 'EA: PROFIT TARGET HIT';
             persistCurrentWorkspaceLocal();
             syncProfitTargetUI();
+          } else if (rpt.hit === false && profitTargetState.hit) {
+            profitTargetState.hit = false;
+            profitTargetState.hitAt = null;
+            persistCurrentWorkspaceLocal();
+            syncProfitTargetUI();
+          }
+        }
+
+        // 3. Reconcile ea_mode if newer than local click
+        if (nodeData.ea_mode && typeof nodeData.ea_mode.updatedAt === 'number') {
+          if (nodeData.ea_mode.updatedAt > lastLocalModePushAt && nodeData.ea_mode.mode) {
+            syncBotModeUI(nodeData.ea_mode.mode);
           }
         }
 
